@@ -37,79 +37,35 @@ const join = (date: string, time: string) => {
   return new Date(y, m - 1, d, h || 0, mi || 0).getTime()
 }
 
-type Unit = 'none' | 'at' | 'min' | 'h' | 'd' | 'w' | 'after'
-const UNIT_MIN: Record<string, number> = { min: 1, h: 60, d: 1440, w: 10080 }
+/** Feste Auswahl wie am iPhone (Minuten vor Beginn). Ganztägig: um 9:00 des Tages (wie iPhone) */
+export const ALARMS_TIMED: [number, string][] = [
+  [0, 'Zum Ereigniszeitpunkt'], [5, '5 Minuten vorher'], [10, '10 Minuten vorher'], [15, '15 Minuten vorher'],
+  [30, '30 Minuten vorher'], [60, '1 Stunde vorher'], [120, '2 Stunden vorher'], [1440, '1 Tag vorher'],
+  [2880, '2 Tage vorher'], [10080, '1 Woche vorher'],
+]
+const ALARMS_ALLDAY: [number, string][] = [
+  [-540, 'Am Tag des Ereignisses (9:00)'], [900, '1 Tag vorher (9:00)'], [2340, '2 Tage vorher (9:00)'], [9540, '1 Woche vorher (9:00)'],
+]
 
-/** Minuten-Wert ↔ Einheit + Anzahl. Ganztägig: Tage/Wochen vorher um 9:00 (wie iPhone) */
-function decode(v: number | undefined, allDay: boolean): { unit: Unit; n: number } {
-  if (v === undefined) return { unit: 'none', n: 1 }
-  if (allDay) {
-    const x = v + 540
-    if (x % 1440 === 0) {
-      const days = x / 1440
-      if (days === 0) return { unit: 'at', n: 1 }
-      if (days > 0) return days % 7 === 0 ? { unit: 'w', n: days / 7 } : { unit: 'd', n: days }
-    }
-    if (v > 0 && v % 60 === 0) return { unit: 'h', n: v / 60 }
-    if (v > 0) return { unit: 'min', n: v }
-  } else {
-    if (v === 0) return { unit: 'at', n: 1 }
-    if (v < 0) return { unit: 'after', n: -v }
-  }
-  for (const u of ['w', 'd', 'h'] as const) if (v > 0 && v % UNIT_MIN[u] === 0) return { unit: u, n: v / UNIT_MIN[u] }
-  return v < 0 ? { unit: 'after', n: -v } : { unit: 'min', n: v }
-}
-function encode(unit: Unit, n: number, allDay: boolean): number | undefined {
-  if (unit === 'none') return undefined
-  if (unit === 'at') return allDay ? -540 : 0
-  if (unit === 'after') return -n
-  if (allDay && (unit === 'd' || unit === 'w')) return n * UNIT_MIN[unit] - 540 // um 9:00
-  return n * UNIT_MIN[unit]
-}
-
-/** Zahl 1–999; darf beim Tippen leer sein, übernommen wird nur eine gültige Zahl */
-function NumInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  const [txt, setTxt] = useState(String(value))
-  useEffect(() => setTxt((t) => (t === '' || +t === value ? t : String(value))), [value])
-  return (
-    <input type="number" className="f-num" min={1} max={999} value={txt}
-      onChange={(e) => {
-        setTxt(e.target.value)
-        const x = Math.round(+e.target.value)
-        if (e.target.value !== '' && x >= 1 && x <= 999) onChange(x)
-      }}
-      onFocus={(e) => e.target.select()}
-      onBlur={() => setTxt(String(value))} />
-  )
+/** Beschriftung für Werte, die am iPhone/anderswo anders gesetzt wurden */
+function customLabel(v: number) {
+  if (v < 0) return `${-v} Minuten danach`
+  if (v % 1440 === 0) return `${v / 1440} Tage vorher`
+  if (v % 60 === 0) return `${v / 60} Stunden vorher`
+  return `${v} Minuten vorher`
 }
 
 function AlarmSelect({ value, allDay, onChange, label }: { value: number | undefined; allDay: boolean; onChange: (v: number | undefined) => void; label: string }) {
-  const { unit, n } = decode(value, allDay)
-  // für alle Termine gleich; ganztägig: Tage/Wochen vorher um 9:00 (wie iPhone)
-  const units: [Unit, string][] = [
-    ['none', 'Ohne'],
-    ['at', allDay ? 'Am Tag, 9:00' : 'Zum Zeitpunkt'],
-    ['min', 'Minuten vorher'],
-    ['h', 'Stunden vorher'],
-    ['d', allDay ? 'Tage vorher, 9:00' : 'Tage vorher'],
-    ['w', allDay ? 'Wochen vorher, 9:00' : 'Wochen vorher'],
-  ]
-  if (unit === 'after') units.push(['after', 'Minuten danach'])
-  const withN = unit !== 'none' && unit !== 'at'
-  const def: Record<string, number> = { min: 15, h: 1, d: 1, w: 1, after: 5 }
+  const list = allDay ? ALARMS_ALLDAY : ALARMS_TIMED
+  const opts = value === undefined || list.some(([v]) => v === value) ? list : [...list, [value, customLabel(value)] as [number, string]]
   return (
-    <div className="f-row alarm-row">
+    <label className="f-row">
       <span>{label}</span>
-      <span className="f-dt">
-        <select value={unit} onChange={(e) => {
-          const u = e.target.value as Unit
-          onChange(encode(u, def[u] ?? 1, allDay))
-        }}>
-          {units.map(([u, l]) => <option key={u} value={u}>{l}</option>)}
-        </select>
-        {withN && <NumInput value={n} onChange={(x) => onChange(encode(unit, x, allDay))} />}
-      </span>
-    </div>
+      <select value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : +e.target.value)}>
+        <option value="">Ohne</option>
+        {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
   )
 }
 

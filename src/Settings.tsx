@@ -2,6 +2,7 @@ import { desktop, type DesktopPrefs } from './desktop'
 import { useEffect, useState } from 'react'
 import type { State, Theme } from './store'
 import type { useICloud } from './sync'
+import { ALARMS_TIMED } from './Dialogs'
 
 type IC = ReturnType<typeof useICloud>
 type Tab = 'konten' | 'kalender' | 'allgemein'
@@ -222,6 +223,14 @@ export default function Settings({ state, setState, ic, initialTab, onClose, onT
   const groups = new Map<string, State['calendars']>()
   for (const c of state.calendars) groups.set(c.account ?? '', [...(groups.get(c.account ?? '') ?? []), c])
 
+  // Überschrift: „iCloud“ / „Google“, die Adresse nur bei mehreren Konten derselben Art
+  const head = (acc: string) => {
+    const a = st.accounts.find((x) => x.label === acc)
+    if (!a) return acc || 'Kalender'
+    const kind = a.kind === 'google' ? 'Google' : 'iCloud'
+    return st.accounts.filter((x) => x.kind === a.kind).length > 1 ? `${kind} · ${acc}` : kind
+  }
+
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="settings" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
@@ -292,7 +301,7 @@ export default function Settings({ state, setState, ic, initialTab, onClose, onT
               {state.calendars.length === 0 && <p className="hint">Erst unter „Konten“ einen Kalender verbinden.</p>}
               {[...groups].map(([acc, cals]) => (
                 <div key={acc}>
-                  <div className="set-sub">{acc || 'Kalender'}</div>
+                  <div className="set-sub">{head(acc)}</div>
                   <div className="group">
                     {cals.map((c) => (
                       <div key={c.id} className="f-row cal-set">
@@ -348,13 +357,7 @@ export default function Settings({ state, setState, ic, initialTab, onClose, onT
                   <span>Erinnerung</span>
                   <select value={state.settings.defaultAlarm ?? ''} onChange={(e) => setSetting('defaultAlarm', e.target.value === '' ? null : +e.target.value)}>
                     <option value="">Ohne</option>
-                    <option value="0">Zum Zeitpunkt</option>
-                    <option value="5">5 Minuten vorher</option>
-                    <option value="10">10 Minuten vorher</option>
-                    <option value="15">15 Minuten vorher</option>
-                    <option value="30">30 Minuten vorher</option>
-                    <option value="60">1 Stunde vorher</option>
-                    <option value="1440">1 Tag vorher</option>
+                    {ALARMS_TIMED.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </label>
               </div>

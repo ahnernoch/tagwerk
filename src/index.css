@@ -372,7 +372,6 @@ html.is-widget, html.is-widget body { background: transparent; overflow: hidden;
 .sheet-head { display: flex !important; justify-content: space-between; }
 .sheet-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--panel); }
 .sheet-foot button { padding: 8px 16px; font-size: 14px; }
-.f-num { width: 64px; text-align: right; }
 .guest-add { position: relative; }
 .guest-sugg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 4px; display: flex; flex-direction: column; }
 .guest-sugg button { display: flex; align-items: center; gap: 8px; border: none; background: none; text-align: left; padding: 6px 8px; border-radius: 7px; }
@@ -388,7 +387,6 @@ html.is-widget, html.is-widget body { background: transparent; overflow: hidden;
 /* Anzahl beim Hinweis: gleich hoch wie die Auswahl, Zahl mittig */
 .f-dt { flex-wrap: nowrap; align-items: center; }
 .f-dt select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
-.f-num { width: 64px; text-align: center; height: 32px; padding: 0 2px 0 8px !important; box-sizing: border-box; }
 .event-panel .f-dt:has(input[type=time]) { flex-wrap: wrap; justify-content: flex-end; }
 .f-dt select { height: 32px; }
 /* Monat in Wochenzeilen: mehrtägige Termine als durchgehender Streifen */
@@ -416,15 +414,6 @@ html.is-widget, html.is-widget body { background: transparent; overflow: hidden;
 .app.editor-out .event-panel { position: fixed; top: 0; bottom: 0; left: var(--lock-w); width: 360px; }
 html, body { overflow: hidden; }
 /* Erinnerung: Bezeichnung links, Auswahl + Anzahl teilen sich den Rest */
-.alarm-row { gap: 10px; }
-.alarm-row > span:first-child { flex: none; }
-.alarm-row .f-dt { flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 6px; }
-.alarm-row .f-dt select { flex: 0 1 auto; min-width: 0; width: auto; max-width: none; }
-.alarm-row .f-num { flex: none; width: 60px; }
-.alarm-row { flex-direction: column; align-items: stretch; gap: 6px; }
-.alarm-row > span:first-child { font-size: 13px; color: var(--muted); }
-.alarm-row .f-dt { justify-content: stretch; }
-.alarm-row .f-dt select { flex: 1 1 auto; }
 .event-panel .f-row > select { max-width: 62%; min-width: 0; }
 /* Kalenderzeile: Name links (schrumpft), Farben rechts – nichts springt in die zweite Reihe */
 .cal-set { flex-wrap: nowrap !important; gap: 10px; }
