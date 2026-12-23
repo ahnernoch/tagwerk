@@ -2,93 +2,93 @@
 
 **A small, local calendar app for Windows with two-way sync for iCloud and Google calendars.**
 No account, no cloud of its own, no tracking – Tagwerk talks directly to iCloud and Google via CalDAV.
-The app is in German.
 
-![Wochenansicht](docs/bilder/woche.png)
+![Week view](docs/bilder/woche.png)
 
-**[⬇ Download für Windows](https://github.com/ahnernoch/tagwerk/releases/latest)** – `Tagwerk-…-portable.exe`, keine Installation nötig.
+**[⬇ Download for Windows](https://github.com/ahnernoch/tagwerk/releases/latest)** – `Tagwerk-…-portable.exe`, no installation needed.
 
----
+> The app's interface is in German.
 
-Tagwerk ist ein kleines Windows-Programm, um iCloud- und Google-Kalender anzusehen und zu bearbeiten – schlicht,
-schnell und lokal. Inspiriert von morgen.so und Notion Kalender, aber ein eigenständiges Projekt.
+Inspired by morgen.so and Notion Calendar, but an independent project.
 
-## Funktionen
-- **iCloud und Google in beide Richtungen** (mehrere Konten gleichzeitig): ansehen, anlegen, verschieben, Länge ändern,
-  bearbeiten, löschen. Ein Jahr vor und zurück wird vorgeladen – Blättern ist sofort da.
-- Ansichten **Tag / 3 Tage / Woche / Monat**, Mini-Monat, optional **Kalenderwoche**, Design **hell / dunkel / wie Windows**
-- Mehrtägige Termine (z. B. Urlaub) als **durchgehender Streifen**
-- Termin öffnet sich als **Spalte rechts** – das Fenster wird dafür breiter, der Kalender bleibt gleich groß.
-  Felder wie am iPhone: Titel, Standort, ganztägig, Beginn/Ende, Wegzeit, Wiederholen, Kalender, Eingeladene,
-  zwei Erinnerungen, URL, Notizen
-- **Eingeladene** mit Vorschlägen aus den iCloud-Kontakten und früher eingeladenen Adressen
-- **Geburtstage** aus den iCloud-Kontakten („🎁 Name“, Alter in den Notizen)
-- **Abos** per Link (webcal/https .ics), z. B. Feiertage oder Abfallkalender
-- **Erinnerungen** als Windows-Benachrichtigung
-- **Desktop-Widget** „Nächste Termine“ (verschiebbar, optional immer im Vordergrund)
-- **Mit Windows starten**, auf Wunsch minimiert (nur Widget)
-- Kalender lokal **umbenennen** und **einfärben** (am iPhone bleibt alles, wie es ist)
-- Rechtsklick ins Raster: neuer Termin; auf einen Termin: Öffnen / Duplizieren / Löschen
-- Tastatur: `T` heute, `N` neuer Termin, `←/→` blättern, `D/3/W/M` Ansicht, `R` abgleichen
+## Features
+- **iCloud and Google, two-way** (several accounts at once): view, create, drag to move or resize, edit, delete.
+  One year back and forward is preloaded, so paging is instant.
+- **Day / 3 days / week / month** views, mini month, optional **week numbers**, **light / dark / follow Windows** theme
+- Multi-day events (e.g. vacations) shown as **one continuous bar**
+- Events open in a **side panel on the right** – the window grows for it, the calendar keeps its size.
+  Fields like on the iPhone: title, location, all-day, start/end, travel time, repeat, calendar, invitees,
+  two reminders, URL, notes
+- **Invitees** with suggestions from your iCloud contacts and previously invited addresses
+- **Birthdays** from your iCloud contacts („🎁 Name“, age in the notes)
+- **Subscriptions** by link (webcal/https .ics), e.g. holidays or waste collection calendars
+- **Reminders** as Windows notifications
+- **Desktop widget** with upcoming events (movable, optionally always on top)
+- **Start with Windows**, optionally minimized (widget only)
+- **Rename** and **recolor** calendars locally (nothing changes on your iPhone)
+- Right-click the grid for a new event; right-click an event to open / duplicate / delete
+- Keyboard: `T` today, `N` new event, `←/→` page, `D/3/W/M` view, `R` sync
 
-| Termin bearbeiten | Monat (dunkel) | Widget |
+| Edit event | Month (dark) | Widget |
 |---|---|---|
-| ![Termin](docs/bilder/termin.png) | ![Monat dunkel](docs/bilder/monat-dunkel.png) | ![Widget](docs/bilder/widget.png) |
+| ![Edit event](docs/bilder/termin.png) | ![Month dark](docs/bilder/monat-dunkel.png) | ![Widget](docs/bilder/widget.png) |
 
 ## Installation
-1. Unter [Releases](https://github.com/ahnernoch/tagwerk/releases/latest) die `Tagwerk-…-portable.exe` herunterladen und starten.
-   Windows SmartScreen warnt beim ersten Mal („Unbekannter Herausgeber“, das Programm ist nicht signiert)
-   → **Weitere Informationen → Trotzdem ausführen**.
-2. **iCloud**: Apple-ID und ein **app-spezifisches Passwort** eingeben
-   (account.apple.com → Anmelden und Sicherheit → App-spezifische Passwörter). Dein normales Apple-Passwort wird nie verwendet.
-   Zugangsdaten werden mit der Windows-Verschlüsselung (DPAPI) nur auf deinem PC gespeichert.
-3. **Google**: siehe unten.
+1. Download `Tagwerk-…-portable.exe` from [Releases](https://github.com/ahnernoch/tagwerk/releases/latest) and run it.
+   Windows SmartScreen warns on first start („Unknown publisher“ – the program is not signed)
+   → **More info → Run anyway**.
+2. **iCloud**: enter your Apple ID and an **app-specific password**
+   (account.apple.com → Sign-In and Security → App-Specific Passwords). Your normal Apple password is never used.
+   Credentials are stored only on your PC, encrypted with Windows data protection (DPAPI).
+3. **Google**: see below.
 
-## Google einrichten (einmalig, ca. 5 Minuten, kostenlos)
-Google lässt Kalender-Zugriff nur über einen eigenen „OAuth-Client“ zu. Große Apps bringen einen von Google geprüften mit –
-für Tagwerk legst du ihn einmal selbst in deinem Google-Konto an. Die Schritte stehen mit direkten Links auch in Tagwerk
-unter ⚙ → Konten → ＋ Google.
+## Setting up Google (once, about 5 minutes, free)
+Google only allows calendar access through an „OAuth client“. Big apps ship one that Google has reviewed; for Tagwerk,
+**everyone creates their own** in their own Google account. Nobody shares a Google project, and your data stays between
+you and Google. The steps, with direct links, are also in Tagwerk under ⚙ → Konten → ＋ Google.
 
-1. [Projekt anlegen](https://console.cloud.google.com/projectcreate) (Name z. B. „Tagwerk“).
-2. [CalDAV API aktivieren](https://console.cloud.google.com/apis/library/caldav.googleapis.com).
-3. [Branding](https://console.cloud.google.com/auth/branding): App-Name „Tagwerk“, Nutzersupport-E-Mail, und
-   - Startseite: `https://ahnernoch.github.io/tagwerk/`
-   - Datenschutzerklärung: `https://ahnernoch.github.io/tagwerk/datenschutz.html`
-   - Autorisierte Domain: `ahnernoch.github.io`
-   - ganz unten Kontaktdaten des Entwicklers → **Speichern**
-4. [Zielgruppe](https://console.cloud.google.com/auth/audience) → **App veröffentlichen** → Bestätigen.
-   (Ohne Veröffentlichung, im „Testmodus“, meldet Google alle 7 Tage ab.) Eine Prüfung durch Google ist für den Eigengebrauch nicht nötig.
-5. [Client erstellen](https://console.cloud.google.com/auth/clients/create): Typ **Desktop-App** → **JSON herunterladen**.
-6. In Tagwerk: ⚙ → Konten → **＋ Google** → JSON-Datei auswählen → **Mit Google anmelden**.
-   Google zeigt „Google hat diese App nicht überprüft“ → **Erweitert → Weiter zu Tagwerk** (es ist deine eigene App) → Zugriff erlauben.
+1. [Create a project](https://console.cloud.google.com/projectcreate) (e.g. „Tagwerk“).
+2. [Enable the CalDAV API](https://console.cloud.google.com/apis/library/caldav.googleapis.com).
+3. [Branding](https://console.cloud.google.com/auth/branding): app name „Tagwerk“, user support email, and
+   - Application home page: `https://ahnernoch.github.io/tagwerk/`
+   - Privacy policy: `https://ahnernoch.github.io/tagwerk/datenschutz.html`
+   - Authorized domain: `ahnernoch.github.io`
+   - developer contact at the bottom → **Save**
 
-## Datenschutz
-Tagwerk hat keinen eigenen Server. Termine, Kontakte und Zugangsdaten bleiben auf deinem PC und gehen nur an iCloud bzw. Google.
-Details: [Datenschutzerklärung](https://ahnernoch.github.io/tagwerk/datenschutz.html).
+   (These are this project's public pages – anyone may use them for their own Tagwerk client.)
+4. [Audience](https://console.cloud.google.com/auth/audience) → **Publish app** → Confirm.
+   Without publishing („Testing“ mode) Google signs you out every 7 days. A Google review is not needed for personal use.
+5. [Create client](https://console.cloud.google.com/auth/clients/create): type **Desktop app** → **Download JSON**.
+6. In Tagwerk: ⚙ → Konten → **＋ Google** → choose the JSON file → **Mit Google anmelden**.
+   Google shows „Google hasn't verified this app“ → **Advanced → Go to Tagwerk** (it is your own app) → allow access.
 
-## Grenzen
-- Serien: Ändern/Löschen gilt für die ganze Serie; Serien lassen sich nicht ziehen.
-- Erinnerungen kommen nur, solange Tagwerk läuft (es läuft nach dem Schließen im Infobereich weiter).
-- Abos und Geburtstage sind nur lesbar. Anhänge werden nicht unterstützt.
-- Nur Windows (x64). Das Programm ist nicht signiert.
+## Privacy
+Tagwerk has no server. Events, contacts and credentials stay on your PC and are only exchanged with iCloud or Google.
+Details: [Privacy policy](https://ahnernoch.github.io/tagwerk/datenschutz.html).
 
-## Entwickeln
-Voraussetzung: Node.js 22.
+## Limitations
+- Recurring events: changes and deletion always apply to the whole series; series can't be dragged.
+- Reminders only fire while Tagwerk is running (it keeps running in the system tray after closing the window).
+- Subscriptions and birthdays are read-only. Attachments are not supported.
+- Windows (x64) only. The program is not signed.
+
+## Development
+Requires Node.js 22.
 
 ```
 npm install
-npm run desktop                  # bauen und als Electron-App starten
-npm run dist:win                 # release/Tagwerk-…-portable.exe bauen (geht auch unter Linux)
+npm run desktop                  # build and start as Electron app
+npm run dist:win                 # build release/Tagwerk-…-portable.exe (works on Linux too)
 ```
 
 Tests:
 ```
-node server/ical.test.ts         # iCal: Wiederholungen, Zeitzonen, alle Felder
-node server/birthdays.test.ts    # Geburtstage aus vCards
-node server/e2e.test.ts          # gegen einen Test-CalDAV/CardDAV-Server: anmelden, verschieben, anlegen, löschen, Geburtstage
+node server/ical.test.ts         # iCal: recurrence, time zones, all fields
+node server/birthdays.test.ts    # birthdays from vCards
+node server/e2e.test.ts          # against a test CalDAV/CardDAV server: sign in, move, create, delete, birthdays
 ```
 
-Ein neues Release entsteht automatisch, wenn ein Tag `v*` gepusht wird (GitHub Actions baut die Windows-Datei).
+Pushing a tag `v*` creates a release automatically (GitHub Actions builds the Windows file).
 
-Aufbau: React + TypeScript (Vite) für die Oberfläche, eine kleine Express-Brücke für CalDAV/CardDAV (tsdav, ical.js),
-Electron für Fenster, Widget, Benachrichtigungen und Infobereich.
+Stack: React + TypeScript (Vite) for the UI, a small Express bridge for CalDAV/CardDAV (tsdav, ical.js),
+Electron for windows, widget, notifications and tray.
