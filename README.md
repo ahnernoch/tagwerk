@@ -1,6 +1,7 @@
-# Tagwerk
+# Tagwerk – iCloud & Google Calendar for Windows
 
-**A small, local calendar app for Windows with two-way sync for iCloud and Google calendars.**
+**A free, open-source desktop calendar app for Windows 10/11 with two-way sync for iCloud (Apple Calendar) and Google Calendar.**
+Use your iPhone calendar on your Windows PC – without Outlook or the iCloud for Windows app.
 No account, no cloud of its own, no tracking – Tagwerk talks directly to iCloud and Google via CalDAV.
 
 ![Week view](docs/bilder/woche.png)
