@@ -55,5 +55,8 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   Suche oben (Strg+F): Titel/Ort/Notizen, Akzente egal, lädt einmal ±1 Jahr nach, kommende Treffer zuerst, Klick/Enter springt hin und öffnet.
   Seitenleiste: Mini-Monat, Rechtsklick auf Kalender = Nur diesen / Alle anzeigen / Umbenennen (direkt in der Zeile) / Farbe (11 Farben) / Original,
   Doppelklick = nur diesen; eigene Namen/Farben in `oberflaeche.json` (nur in Tagwerk). 33 Tests.
-  - [ ] Auf dem PC testen (zusammen mit Phase 2)
+  - [x] Auf dem PC getestet (2026-12-23): Phase 2 Punkte 1–10, Suche, Hell/Dunkel ok.
+    Korrigiert: 2. Erinnerung kam von iCloud (Standard-Hinweis) → jetzt VALARM ACTION:NONE wie das iPhone (prüfen!),
+    🎁 als farbige Grafik (WPF kann keine Farb-Emojis), Fenster wird in einem Schritt breiter (Flackern), Sync-Anzeige nur Punkt + Text.
+    Offen: „Klick auf Kalendertag geht nicht“ – nachfragen, welcher Klick gemeint ist.
 - [ ] Phase 4
