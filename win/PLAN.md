@@ -58,5 +58,5 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   - [x] Auf dem PC getestet (2026-12-23): Phase 2 Punkte 1–10, Suche, Hell/Dunkel ok.
     Korrigiert: 2. Erinnerung kam von iCloud (Standard-Hinweis) → jetzt VALARM ACTION:NONE wie das iPhone (prüfen!),
     🎁 als farbige Grafik (WPF kann keine Farb-Emojis), Fenster wird in einem Schritt breiter (Flackern), Sync-Anzeige nur Punkt + Text.
-    Offen: „Klick auf Kalendertag geht nicht“ – nachfragen, welcher Klick gemeint ist.
+    Mini-Monat: Klick in der Monatsansicht auf einen Tag im selben Monat ändert sichtbar nichts (so gewollt, wie Electron).
 - [ ] Phase 4
