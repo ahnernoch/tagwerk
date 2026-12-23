@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.8
+### Fixed
+- **Dragging in the month view no longer covers other events.** When you drag an event onto a day that already has entries, those entries move down a line to make room for the preview.
+
 ## 1.6.7
 ### Fixed
 - **Settings are now also backed up in Tagwerk's program folder.** Calendar colors and names, theme, language and remembered invitees are restored automatically if the app's internal browser storage is ever empty, for example after an update.
