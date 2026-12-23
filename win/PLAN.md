@@ -39,5 +39,5 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   Monatsansicht (nur anzeigen, Tooltips, „+n weitere“, Mausrad blättert, Pfeiltasten/T/F5), Seitenleiste (Kalender ein/aus, Konten),
   Hell/Dunkel nach Windows (live), Abgleich alle 5 min + Nachbarmonate vorladen.
   CI: `.github/workflows/nativ.yml` → Vorabversion `nativ-test` (Tagwerk.exe ~1 MB, framework-abhängig).
-  - [ ] Auf dem PC testen: Anmeldung, Termine, Serien, Darstellung (Screenshots)
+  - [x] Auf dem PC getestet (2026-12-23): Anmeldung, Termine, Serien, mehrtägige Streifen, Dunkel – sieht richtig aus
 - [ ] Phase 2
