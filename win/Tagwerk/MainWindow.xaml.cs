@@ -365,7 +365,12 @@ public partial class MainWindow : Window
             DockPanel.SetDock(del, Dock.Right);
             row.Children.Add(del);
             var info = new StackPanel();
-            info.Children.Add(new TextBlock { Text = a.Label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "iCloud: " + a.Label });
+            var lbl = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "iCloud-Konto (Apple-ID): " + a.Label };
+            lbl.Inlines.Add(new System.Windows.Documents.Run("iCloud") { FontWeight = FontWeights.SemiBold });
+            var mail = new System.Windows.Documents.Run(" · " + a.Label);
+            mail.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Muted");
+            lbl.Inlines.Add(mail);
+            info.Children.Add(lbl);
             if (sync.Errors.TryGetValue(a.Id, out var err))
             {
                 var t = new TextBlock { Text = err, FontSize = 11, TextWrapping = TextWrapping.Wrap };
