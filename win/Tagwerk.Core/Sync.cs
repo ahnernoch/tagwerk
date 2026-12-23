@@ -5,6 +5,9 @@ public interface IAccountStore
 {
     List<Account> Load();
     void Save(List<Account> accounts);
+    /// <summary>Eigener Google-Schlüssel (verschlüsselt wie die Konten).</summary>
+    GoogleApp? LoadGoogleApp() => null;
+    void SaveGoogleApp(GoogleApp? app) { }
 }
 
 /// <summary>Speicher für Abos (keine Geheimnisse, einfache Datei).</summary>
@@ -37,12 +40,58 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
     public Dictionary<string, string> Errors { get; } = new();
     public List<CalendarInfo> Calendars { get; private set; } = [];
     public bool HasSources => accounts.Count > 0 || Subscriptions.Count > 0;
+    /// <summary>Konten, deren Google-Anmeldung abgelaufen ist.</summary>
+    public HashSet<string> Relogin { get; } = [];
+
+    // ---------- Google ----------
+    GoogleApp? googleApp = store.LoadGoogleApp();
+    public GoogleApp? GoogleApp
+    {
+        get => googleApp;
+        set { googleApp = value; store.SaveGoogleApp(value); }
+    }
+    readonly Dictionary<string, (string token, DateTime exp)> bearer = new();
+    /// <summary>Nur für Tests: Google-Server ersetzen.</summary>
+    public Uri? GoogleServer { get; init; }
+
+    async Task<string> GoogleAuthHeader(Account a, CancellationToken ct)
+    {
+        if (bearer.TryGetValue(a.Id, out var b) && b.exp > DateTime.UtcNow.AddMinutes(1)) return "Bearer " + b.token;
+        var app = googleApp ?? throw new DavException("Google-Zugangsschlüssel fehlt");
+        try
+        {
+            var (token, exp) = await GoogleAuth.AccessAsync(app, a.Pass, http, ct);
+            bearer[a.Id] = (token, exp);
+            Relogin.Remove(a.Id);
+            return "Bearer " + token;
+        }
+        catch (DavException e) when (e.Relogin) { Relogin.Add(a.Id); throw; }
+    }
 
     CalDavClient Client(Account a)
     {
         if (!clients.TryGetValue(a.Id, out var c))
-            clients[a.Id] = c = new CalDavClient(http, a.User, a.Pass, server);
+            clients[a.Id] = c = a.IsGoogle
+                ? new CalDavClient(http, ct => GoogleAuthHeader(a, ct), GoogleServer ?? GoogleAuth.CalDav)
+                    { DefaultName = "Google", UnauthorizedMessage = "Google lehnt die Anmeldung ab – bitte Google-Konto neu verbinden" }
+                : new CalDavClient(http, a.User, a.Pass, server);
         return c;
+    }
+
+    /// <summary>Konto übernehmen (gleiche Adresse ersetzt das alte, behält aber dessen Id).</summary>
+    void Put(Account acc)
+    {
+        var old = accounts.FirstOrDefault(a => a.Kind == acc.Kind && a.User.Equals(acc.User, StringComparison.OrdinalIgnoreCase));
+        if (old != null)
+        {
+            acc = acc with { Id = old.Id };
+            clients.Remove(old.Id);
+            bearer.Remove(old.Id);
+            Relogin.Remove(old.Id);
+            Errors.Remove(old.Id);
+        }
+        accounts = [.. accounts.Where(a => a != old), acc];
+        store.Save(accounts);
     }
 
     /// <summary>iCloud-Konto prüfen und speichern. Wirft bei falschen Zugangsdaten.</summary>
@@ -52,23 +101,65 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
         pass = new string(pass.Where(c => !char.IsWhiteSpace(c)).ToArray());
         if (user.Length == 0 || pass.Length == 0) throw new DavException("Apple-ID und Passwort eingeben");
         var acc = new Account(Guid.NewGuid().ToString("N")[..8], "icloud", user, pass);
-        await Client(acc).CalendarsAsync(ct); // wirft bei falscher Anmeldung
-        accounts = [.. accounts.Where(a => !(a.Kind == "icloud" && a.User.Equals(user, StringComparison.OrdinalIgnoreCase))), acc];
-        store.Save(accounts);
+        try { await Client(acc).CalendarsAsync(ct); } // wirft bei falscher Anmeldung
+        finally { clients.Remove(acc.Id); }
+        Put(acc);
     }
+
+    /// <summary>Google-Konto im Browser anmelden, prüfen und speichern (auch zum Neu-Anmelden).</summary>
+    public async Task<string> AddGoogleAsync(Action<string> openBrowser, CancellationToken ct = default)
+    {
+        var app = googleApp ?? throw new DavException("Zuerst den Google-Zugangsschlüssel eintragen");
+        var (email, refresh) = await GoogleAuth.SignInAsync(app, openBrowser, http, ct);
+        var acc = new Account(Guid.NewGuid().ToString("N")[..8], "google", email, refresh);
+        try { await Client(acc).CalendarsAsync(ct); }
+        catch (DavException e) when (!e.Relogin)
+        {
+            throw new DavException("Google-Kalender nicht erreichbar: " + e.Message + " (CalDAV-API im Google-Projekt aktiviert?)", e.Status);
+        }
+        finally { clients.Remove(acc.Id); bearer.Remove(acc.Id); }
+        Put(acc);
+        return email;
+    }
+
+    // ---------- Eigene Adresse (Organisator bei Einladungen) ----------
+    readonly Dictionary<string, string> me = new();
+
+    /// <summary>Bekannte eigene Adresse eines Kontos (ohne Abruf; sonst die Anmelde-Adresse).</summary>
+    public string MyAddress(Account a) => me.GetValueOrDefault(a.Id, a.User);
+
+    public async Task<string> MyAddressAsync(Account a, CancellationToken ct = default)
+    {
+        if (me.TryGetValue(a.Id, out var m)) return m;
+        if (a.IsGoogle) return me[a.Id] = a.User;
+        try
+        {
+            var list = await Client(a).AddressesAsync(ct);
+            m = list.FirstOrDefault(x => x.Equals(a.User, StringComparison.OrdinalIgnoreCase)) ?? list.FirstOrDefault() ?? a.User;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested) { return a.User; }
+        return me[a.Id] = m;
+    }
+
+    /// <summary>Alle eigenen Adressen (zum Erkennen „bin ich das?“ bei Teilnehmern).</summary>
+    public HashSet<string> MyAddresses() =>
+        accounts.Select(a => a.User).Concat(me.Values).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public void RemoveAccount(string id)
     {
         accounts = accounts.Where(a => a.Id != id).ToList();
         clients.Remove(id);
         cards.Remove(id);
+        bearer.Remove(id);
+        Relogin.Remove(id);
+        me.Remove(id);
         Errors.Remove(id);
         Calendars = Calendars.Where(c => c.AccountId != id).ToList();
         store.Save(accounts);
     }
 
     // ---------- Geburtstage ----------
-    readonly Dictionary<string, (DateTime at, List<Birthday>? list)> cards = new();
+    readonly Dictionary<string, (DateTime at, List<Birthday>? list, List<Contact> contacts)> cards = new();
 
     async Task<List<Birthday>?> BirthdaysOf(Account a, bool force, CancellationToken ct)
     {
@@ -78,15 +169,23 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
         try
         {
             var c = new CalDavClient(http, a.User, a.Pass, contactsServer ?? CalDavClient.ICloudContacts);
-            var list = Birthdays.Parse(await c.CardsAsync(ct));
-            cards[a.Id] = (DateTime.UtcNow, list);
+            var raw = await c.CardsAsync(ct);
+            var list = Birthdays.Parse(raw);
+            cards[a.Id] = (DateTime.UtcNow, list, Birthdays.ParseEmails(raw));
             return list;
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {
-            cards[a.Id] = (DateTime.UtcNow, hit.list); // Kontakte nicht erreichbar → alten Stand behalten
+            cards[a.Id] = (DateTime.UtcNow, hit.list, hit.contacts ?? []); // Kontakte nicht erreichbar → alten Stand behalten
             return hit.list;
         }
+    }
+
+    /// <summary>Kontakte mit E-Mail aus allen iCloud-Konten (ohne Doppelte).</summary>
+    public async Task<List<Contact>> ContactsAsync(CancellationToken ct = default)
+    {
+        foreach (var a in accounts.Where(a => a.Kind == "icloud")) await BirthdaysOf(a, false, ct);
+        return cards.Values.SelectMany(c => c.contacts ?? []).DistinctBy(c => c.Email.ToLowerInvariant()).ToList();
     }
 
     // ---------- Abos ----------
@@ -140,6 +239,13 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
         return s;
     }
 
+    /// <summary>Abo unverändert übernehmen (aus Tagwerk 1.x, gleiche Id).</summary>
+    public void ImportSubscription(Subscription s)
+    {
+        subs = [.. Subscriptions.Where(x => x.Id != s.Id), s];
+        subStore.Save(subs);
+    }
+
     public void RemoveSubscription(string id)
     {
         subs = Subscriptions.Where(s => s.Id != id).ToList();
@@ -161,7 +267,7 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
             {
                 var cals = await Client(a).CalendarsAsync(ct);
                 Errors.Remove(a.Id);
-                list.AddRange(cals.Select(c => new CalendarInfo(c.Url, c.Name, c.Color ?? "#a259d9", a.Id, a.Label, a.Kind, false) { CTag = c.CTag }));
+                list.AddRange(cals.Select(c => new CalendarInfo(c.Url, c.Name, c.Color ?? (a.IsGoogle ? "#1a73e8" : "#a259d9"), a.Id, a.Label, a.Kind, false) { CTag = c.CTag }));
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -170,12 +276,12 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
                 list.AddRange(Calendars.Where(c => c.AccountId == a.Id && c.Kind != "birthdays"));
             }
             if (await BirthdaysOf(a, force, ct) != null)
-                list.Add(new CalendarInfo(BdayPrefix + a.Id, "Geburtstage", "#30a46c", a.Id, a.Label, "birthdays", true));
+                list.Add(new CalendarInfo(BdayPrefix + a.Id, L.T("Geburtstage"), "#30a46c", a.Id, a.Label, "birthdays", true));
             return list;
         });
         var all = (await Task.WhenAll(tasks)).SelectMany(x => x).ToList();
         foreach (var s in Subscriptions)
-            all.Add(new CalendarInfo(SubPrefix + s.Id, s.Name, s.Color, "", "Abos", "sub", true));
+            all.Add(new CalendarInfo(SubPrefix + s.Id, s.Name, s.Color, "", L.T("Abos"), "sub", true));
         Calendars = all;
         return Calendars;
     }
@@ -241,7 +347,8 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
         var (a, cal) = Writable(calendarUrl);
         var uid = Guid.NewGuid().ToString().ToUpperInvariant();
         var url = new Uri(new Uri(cal.Url.EndsWith('/') ? cal.Url : cal.Url + "/"), uid + ".ics").AbsoluteUri;
-        await Client(a).PutAsync(url, IcsWriter.Create(uid, f), null, ct);
+        var mine = f.Attendees is { Count: > 0 } ? await MyAddressAsync(a, ct) : null;
+        await Client(a).PutAsync(url, IcsWriter.Create(uid, f, me: mine), null, ct);
     }
 
     /// <summary>
@@ -253,19 +360,20 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
         var (a, _) = Writable(ev.CalendarUrl);
         var c = Client(a);
         var obj = await c.GetAsync(ev.Url, ct) ?? throw new DavException("Den Termin gibt es nicht mehr – bitte neu laden.");
+        var mine = f.Attendees != null ? await MyAddressAsync(a, ct) : null;
         if (newCalendarUrl != null && newCalendarUrl != ev.CalendarUrl && !ev.Recurring)
         {
             var (a2, cal2) = Writable(newCalendarUrl);
             var uid = Guid.NewGuid().ToString().ToUpperInvariant();
             var url = new Uri(new Uri(cal2.Url.EndsWith('/') ? cal2.Url : cal2.Url + "/"), uid + ".ics").AbsoluteUri;
             // Inhalt übernehmen (Teilnehmer usw. bleiben), nur UID neu
-            var moved = IcsWriter.Apply(obj.Data, f, ev.ToFields());
+            var moved = IcsWriter.Apply(obj.Data, f, ev.ToFields(), me: a2.Id == a.Id ? mine : await MyAddressAsync(a2, ct));
             moved = System.Text.RegularExpressions.Regex.Replace(moved, @"(?m)^UID:.*\r$", "UID:" + uid + "\r");
             await Client(a2).PutAsync(url, moved, null, ct);
             await c.DeleteAsync(ev.Url, obj.Etag, ct);
             return;
         }
-        var ics = IcsWriter.Apply(obj.Data, f, ev.ToFields(), ev.Recurring ? ev.OccurrenceStart : null);
+        var ics = IcsWriter.Apply(obj.Data, f, ev.ToFields(), ev.Recurring ? ev.OccurrenceStart : null, me: mine);
         await c.PutAsync(ev.Url, ics, string.IsNullOrEmpty(obj.Etag) ? ev.Etag : obj.Etag, ct);
     }
 

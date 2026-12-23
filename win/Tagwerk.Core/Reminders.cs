@@ -36,10 +36,10 @@ public static class Reminders
     {
         var time = e.Start.ToString("HH:mm", c);
         var mins = (int)Math.Round((e.Start - now).TotalMinutes);
-        var when = e.AllDay ? e.Start.ToString("dddd, d. MMMM", c) + " (ganztägig)"
-            : mins > 90 ? e.Start.ToString("ddd, d. MMM", c) + ", " + time
-            : mins > 0 ? $"um {time} (in {mins} min)"
-            : $"jetzt ({time})";
+        var when = e.AllDay ? e.Start.ToString(L.F("dddd, d. MMMM"), c) + L.T(" (ganztägig)")
+            : mins > 90 ? e.Start.ToString(L.F("ddd, d. MMM"), c) + ", " + time
+            : mins > 0 ? L.T("um {0} (in {1} min)", time, mins)
+            : L.T("jetzt ({0})", time);
         return string.IsNullOrWhiteSpace(e.Location) ? when : when + "\n📍 " + e.Location.Trim();
     }
 }
@@ -63,17 +63,19 @@ public static class Agenda
         {
             var d = DayOf(e);
             if (groups.Count == 0 || groups[^1].Day != d)
-                groups.Add(new(d, d == today ? "Heute" : d == today.AddDays(1) ? "Morgen" : d.ToString("dddd, d. MMM", c), []));
+                groups.Add(new(d, d == today ? L.T("Heute") : d == today.AddDays(1) ? L.T("Morgen") : d.ToString(L.F("dddd, d. MMM"), c), []));
             groups[^1].Events.Add(e);
         }
         return groups;
     }
 
     /// <summary>„jetzt“, „in 25 min“, „in 1 h 30 min“ – nur für die nächsten 3 Stunden, sonst leer.</summary>
+    public static string Now => L.T("jetzt");
+
     public static string Relative(CalEvent e, DateTime now)
     {
         if (e.AllDay) return "";
-        if (e.Start <= now && e.End > now) return "jetzt";
+        if (e.Start <= now && e.End > now) return Now;
         var m = (int)Math.Round((e.Start - now).TotalMinutes);
         if (m < 0) return "";
         if (m < 60) return $"in {m} min";

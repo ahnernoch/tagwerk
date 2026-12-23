@@ -57,7 +57,7 @@ public sealed class MonthView : UserControl
             head.ColumnDefinitions.Add(new ColumnDefinition());
             var t = new TextBlock
             {
-                Text = App.De.DateTimeFormat.AbbreviatedDayNames[(i + 1) % 7].TrimEnd('.'),
+                Text = L.Culture.DateTimeFormat.AbbreviatedDayNames[(i + 1) % 7].TrimEnd('.'),
                 FontSize = 12, Padding = new Thickness(8), TextAlignment = TextAlignment.Right,
             };
             t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
@@ -158,6 +158,9 @@ public sealed class MonthView : UserControl
         wheelLock = DateTime.Now.AddMilliseconds(280);
     }
 
+    /// <summary>Kalenderwochen am Montag anzeigen.</summary>
+    public bool WeekNumbers { get; set; }
+
     static SolidColorBrush B(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
     void Render()
@@ -193,15 +196,24 @@ public sealed class MonthView : UserControl
                 else cell.Background = Brushes.Transparent;
                 var num = new TextBlock
                 {
-                    Text = day.Day == 1 ? day.ToString("d. MMM", App.De) : day.Day.ToString(),
+                    Text = day.Day == 1 ? day.ToString(L.F("d. MMM"), L.Culture) : day.Day.ToString(),
                     FontSize = 12, FontWeight = FontWeights.SemiBold,
                 };
                 var pill = new Border { Child = num, CornerRadius = new CornerRadius(99), Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
                 if (day == today) { pill.Background = B(Color.FromRgb(0xe5, 0x48, 0x4d)); num.Foreground = Brushes.White; }
                 else if (day.Month != cursor.Month) num.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-                cell.Child = pill;
+                if (WeekNumbers && i == 0)
+                {
+                    var kw = new TextBlock { Text = L.T("KW {0}", Dates.IsoWeek(day)), FontSize = 10, Margin = new Thickness(7, 5, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ToolTip = L.T("Kalenderwoche") };
+                    kw.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+                    var g = new Grid();
+                    g.Children.Add(kw);
+                    g.Children.Add(pill);
+                    cell.Child = g;
+                }
+                else cell.Child = pill;
                 pill.Cursor = Cursors.Hand;
-                pill.ToolTip = "Tagesansicht";
+                pill.ToolTip = L.T("Tagesansicht");
                 if (pill.Background == null) pill.Background = Brushes.Transparent;
                 pill.MouseLeftButtonUp += (_, a) => { DayClick?.Invoke(day); a.Handled = true; };
                 cell.MouseLeftButtonDown += (_, a) => { if (a.ClickCount == 2) { NewOn?.Invoke(day); a.Handled = true; } };
@@ -233,7 +245,7 @@ public sealed class MonthView : UserControl
                 {
                     int n = all.Count(b => b.Lane >= maxLane && b.Col <= i && b.Col + b.Span > i);
                     if (n == 0) continue;
-                    var more = new TextBlock { Text = $"+{n} weitere", FontSize = 11, Margin = new Thickness(8, 2, 4, 0) };
+                    var more = new TextBlock { Text = L.T("+{0} weitere", n), FontSize = 11, Margin = new Thickness(8, 2, 4, 0) };
                     more.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                     more.ToolTip = string.Join("\n", all.Where(b => b.Lane >= maxLane && b.Col <= i && b.Col + b.Span > i).Select(b => Describe(b.Item)));
                     Grid.SetColumn(more, i);
@@ -252,10 +264,10 @@ public sealed class MonthView : UserControl
         if (e.AllDay)
         {
             var last = e.End.AddDays(-1);
-            when = last.Date > e.Start.Date ? $"{e.Start:ddd d. MMM} – {last:ddd d. MMM}" : "ganztägig";
+            when = last.Date > e.Start.Date ? $"{e.Start.ToString(L.F("ddd d. MMM"))} – {last.ToString(L.F("ddd d. MMM"))}" : L.T("ganztägig");
         }
         else when = e.End.Date > e.Start.Date && e.End > e.Start.Date.AddDays(1)
-            ? $"{e.Start:ddd d. MMM HH:mm} – {e.End:ddd d. MMM HH:mm}"
+            ? $"{e.Start.ToString(L.F("ddd d. MMM HH:mm"))} – {e.End.ToString(L.F("ddd d. MMM HH:mm"))}"
             : $"{e.Start:HH:mm} – {e.End:HH:mm}";
         var s = e.Title + "\n" + when;
         if (e.Location != null) s += "\n" + e.Location;

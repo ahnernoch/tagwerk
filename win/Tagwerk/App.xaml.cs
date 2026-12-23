@@ -8,7 +8,6 @@ namespace Tagwerk;
 
 public partial class App : Application
 {
-    public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
     public static new App Current => (App)Application.Current;
 
     // gemeinsam für Hauptfenster, Widget und Hinweise
@@ -40,25 +39,39 @@ public partial class App : Application
             while (showSignal.WaitOne()) Dispatcher.BeginInvoke(() => ShowMain());
         }) { IsBackground = true }.Start();
 
-        // Oberfläche vorerst deutsch (Englisch kommt in Phase 5)
-        CultureInfo.DefaultThreadCurrentCulture = De;
-        CultureInfo.DefaultThreadCurrentUICulture = De;
-        Thread.CurrentThread.CurrentCulture = De;
-        Thread.CurrentThread.CurrentUICulture = De;
-        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(De.IetfLanguageTag)));
+        // Einstellungen laden, beim ersten Mal aus Tagwerk 1.x übernehmen
+        bool fresh = !UiPrefs.Exists;
+        Prefs = UiPrefs.Load();
+        if (!Prefs.Imported)
+        {
+            try { if (Migration.Available) Migration.Run(Prefs, Sync, fresh); }
+            catch { /* dann eben nicht */ }
+            Prefs.Imported = true;
+            Prefs.Save();
+        }
+
+        // Sprache (Texte, Datumsformate, Datumsfelder)
+        L.Init(Prefs.Lang);
+        var c = L.Culture;
+        CultureInfo.DefaultThreadCurrentCulture = c;
+        CultureInfo.DefaultThreadCurrentUICulture = c;
+        Thread.CurrentThread.CurrentCulture = c;
+        Thread.CurrentThread.CurrentUICulture = c;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(c.IetfLanguageTag)));
 
         DispatcherUnhandledException += (_, ex) =>
         {
-            MessageBox.Show(ex.Exception.Message, "Tagwerk – Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(L.Err(ex.Exception.Message), L.T("Tagwerk – Fehler"), MessageBoxButton.OK, MessageBoxImage.Error);
             ex.Handled = true;
         };
 
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown; // Fenster zu = im Hintergrund weiter
-        Theme.Apply(Theme.SystemIsDark());
-        Prefs = UiPrefs.Load();
+        Theme.Apply(WantDark());
         Bg = new Background(Sync, Prefs);
         Bg.Remind += (ev, text) => tray?.Notify(ev.Title, text, () => ShowMain(ev));
+        Bg.Relogin += a => tray?.Notify(L.T("Google-Kalender neu anmelden"),
+            L.T("{0}: Anmeldung abgelaufen – klicken und „Neu anmelden“ wählen.", a.Label), () => ShowSettings());
 
         tray = new TrayIcon { Menu = TrayMenu };
         tray.Click += () => ShowMain();
@@ -67,14 +80,7 @@ public partial class App : Application
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, ev) =>
         {
             if (ev.Category != Microsoft.Win32.UserPreferenceCategory.General) return;
-            Dispatcher.Invoke(() =>
-            {
-                var dark = Theme.SystemIsDark();
-                if (dark == Theme.Dark) return;
-                Theme.Apply(dark);
-                main?.ThemeChanged();
-                widget?.Render();
-            });
+            Dispatcher.Invoke(ApplyTheme);
         };
 
         bool hidden = e.Args.Contains("--hidden");
@@ -84,7 +90,60 @@ public partial class App : Application
         Bg.Start();
     }
 
+    /// <summary>Dunkel: fest eingestellt oder wie Windows.</summary>
+    static bool WantDark() => Prefs.Theme switch { "dark" => true, "light" => false, _ => Theme.SystemIsDark() };
+
+    /// <summary>Design neu anwenden (Windows hat gewechselt oder Einstellung geändert).</summary>
+    public static void ApplyTheme()
+    {
+        var dark = WantDark();
+        if (dark == Theme.Dark) return;
+        Theme.Apply(dark);
+        main?.ThemeChanged();
+        widget?.Render();
+    }
+
+    /// <summary>Tagwerk neu starten (z. B. nach dem Sprachwechsel).</summary>
+    public static void Restart()
+    {
+        var exe = Environment.ProcessPath;
+        if (exe == null) return;
+        // Einzelinstanz freigeben, sonst holt der neue Start nur das alte Fenster nach vorn
+        single?.ReleaseMutex();
+        single?.Dispose();
+        single = null;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+        Quit();
+    }
+
     // ---------- Fenster ----------
+
+    static SettingsWindow? settings;
+
+    /// <summary>Einstellungen öffnen (tab: konten, allgemein).</summary>
+    public static void ShowSettings(string tab = "konten")
+    {
+        ShowMain();
+        if (settings != null) { settings.Activate(); settings.Show(tab); return; }
+        settings = new SettingsWindow(tab) { Owner = main };
+        settings.Closed += (_, _) => settings = null;
+        settings.Show();
+    }
+
+    /// <summary>Konten, Kalender oder Einstellungen haben sich geändert: Hauptfenster und Widget auffrischen.</summary>
+    public static void SettingsChanged(bool reload = false)
+    {
+        main?.SettingsChanged(reload);
+        widget?.Render();
+        if (reload) DataChanged();
+    }
+
+    public static void SetWidgetOnTop(bool on)
+    {
+        Prefs.WidgetOnTop = on;
+        Prefs.Save();
+        if (widget != null) widget.Topmost = on;
+    }
 
     /// <summary>Hauptfenster zeigen (wird beim ersten Mal erstellt), optional zu einem Termin springen.</summary>
     public static void ShowMain(CalEvent? ev = null)
@@ -147,34 +206,37 @@ public partial class App : Application
 
     static IEnumerable<object> TrayMenu()
     {
-        yield return Item("Kalender öffnen", () => ShowMain());
+        yield return Item(L.T("Kalender öffnen"), () => ShowMain());
+        yield return Item(L.T("Einstellungen …"), () => ShowSettings("allgemein"));
         yield return new Separator();
-        yield return Item("Widget anzeigen", () => SetWidget(!Prefs.Widget), Prefs.Widget);
-        yield return Item("Widget immer im Vordergrund", () =>
-        {
-            Prefs.WidgetOnTop = !Prefs.WidgetOnTop;
-            Prefs.Save();
-            if (widget != null) widget.Topmost = Prefs.WidgetOnTop;
-        }, Prefs.WidgetOnTop);
+        yield return Item(L.T("Widget anzeigen"), () => SetWidget(!Prefs.Widget), Prefs.Widget);
+        yield return Item(L.T("Widget immer im Vordergrund"), () => SetWidgetOnTop(!Prefs.WidgetOnTop), Prefs.WidgetOnTop);
 
-        var remind = new MenuItem { Header = "Standard-Hinweis", Padding = new Thickness(28, 6, 10, 6) };
-        foreach (var m in new[] { 0, 5, 10, 15, 30, 60 })
-            remind.Items.Add(Item(m == 0 ? "Aus" : $"{m} min vorher", () => { Prefs.RemindMin = m; Prefs.Save(); }, Prefs.RemindMin == m));
-        remind.ToolTip = "Für Termine ohne eigenen Hinweis (nicht ganztägig)";
+        var remind = new MenuItem { Header = L.T("Standard-Hinweis"), Padding = new Thickness(28, 6, 10, 6) };
+        foreach (var m in RemindChoices)
+            remind.Items.Add(Item(RemindLabel(m), () => { Prefs.RemindMin = m; Prefs.Save(); }, Prefs.RemindMin == m));
+        remind.ToolTip = L.T("Für Termine ohne eigenen Hinweis (nicht ganztägig)");
         yield return remind;
 
         yield return new Separator();
         bool auto = Autostart.Enabled;
-        yield return Item("Mit Windows starten", () => Autostart.Set(!auto, Prefs.StartHidden), auto);
-        var startHidden = Item("Beim Start nur das Widget", () =>
-        {
-            Prefs.StartHidden = !Prefs.StartHidden;
-            Prefs.Save();
-            if (Autostart.Enabled) Autostart.Set(true, Prefs.StartHidden);
-        }, Prefs.StartHidden);
+        yield return Item(L.T("Mit Windows starten"), () => SetAutostart(!auto), auto);
+        var startHidden = Item(L.T("Beim Start nur das Widget"), () => SetStartHidden(!Prefs.StartHidden), Prefs.StartHidden);
         startHidden.IsEnabled = auto;
         yield return startHidden;
         yield return new Separator();
-        yield return Item("Beenden", Quit);
+        yield return Item(L.T("Beenden"), Quit);
+    }
+
+    public static readonly int[] RemindChoices = [0, 5, 10, 15, 30, 60];
+    public static string RemindLabel(int m) => m == 0 ? L.T("Aus") : m == 60 ? L.T("1 Stunde vorher") : L.T("{0} Minuten vorher", m);
+
+    public static void SetAutostart(bool on) => Autostart.Set(on, Prefs.StartHidden);
+
+    public static void SetStartHidden(bool on)
+    {
+        Prefs.StartHidden = on;
+        Prefs.Save();
+        if (Autostart.Enabled) Autostart.Set(true, Prefs.StartHidden);
     }
 }

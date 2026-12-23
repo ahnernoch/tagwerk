@@ -27,7 +27,7 @@ public partial class LoginWindow : Window
     {
         Error.Visibility = Visibility.Collapsed;
         Ok.IsEnabled = false;
-        Ok.Content = "Prüfe …";
+        Ok.Content = L.T("Prüfe …");
         try
         {
             await sync.AddICloudAsync(User.Text, Pass.Password);
@@ -35,13 +35,13 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex)
         {
-            Error.Text = ex is DavException ? ex.Message : "Verbindung fehlgeschlagen: " + ex.Message;
+            Error.Text = L.Err(ex is DavException ? ex.Message : "Verbindung fehlgeschlagen: " + ex.Message);
             Error.Visibility = Visibility.Visible;
         }
         finally
         {
             Ok.IsEnabled = true;
-            Ok.Content = "Verbinden";
+            Ok.Content = L.T("Verbinden");
         }
     }
 }

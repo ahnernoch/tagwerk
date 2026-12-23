@@ -208,7 +208,7 @@ public sealed class WeekView : UserControl
     {
         head.Children.Clear();
         SetColumns(head, true);
-        var kw = new TextBlock { Text = "KW " + Dates.IsoWeek(days[0]), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        var kw = new TextBlock { Text = L.T("KW {0}", Dates.IsoWeek(days[0])), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         kw.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         head.Children.Add(kw);
         for (int i = 0; i < days.Length; i++)
@@ -217,10 +217,10 @@ public sealed class WeekView : UserControl
             bool today = day == now.Date;
             var t = new TextBlock
             {
-                Text = days.Length == 1 ? day.ToString("dddd, d. MMMM", App.De) : day.ToString("ddd d.", App.De).Replace("..", "."),
+                Text = days.Length == 1 ? day.ToString(L.F("dddd, d. MMMM"), L.Culture) : day.ToString(L.F("ddd d."), L.Culture).Replace("..", "."),
                 FontSize = 13, Padding = new Thickness(0, 8, 0, 8), TextAlignment = TextAlignment.Center,
                 FontWeight = today ? FontWeights.Bold : FontWeights.Normal, Background = Brushes.Transparent, Cursor = days.Length > 1 ? Cursors.Hand : null,
-                ToolTip = days.Length > 1 ? "Tagesansicht" : null,
+                ToolTip = days.Length > 1 ? L.T("Tagesansicht") : null,
             };
             t.SetResourceReference(TextBlock.ForegroundProperty, today ? "Accent" : "Muted");
             if (days.Length > 1) t.MouseLeftButtonUp += (_, _) => DayClick?.Invoke(day);
@@ -238,14 +238,14 @@ public sealed class WeekView : UserControl
         int lanes = Math.Max(1, bars.Count == 0 ? 1 : bars.Max(b => b.Lane) + 1);
         for (int l = 0; l < lanes; l++) allDay.RowDefinitions.Add(new RowDefinition { Height = new GridLength(AllDayLane) });
 
-        var label = new TextBlock { Text = "ganzt.", FontSize = 10, Margin = new Thickness(0, 4, 6, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        var label = new TextBlock { Text = L.T("ganzt."), FontSize = 10, Margin = new Thickness(0, 4, 6, 0), HorizontalAlignment = HorizontalAlignment.Right };
         label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         Grid.SetRowSpan(label, lanes);
         allDay.Children.Add(label);
         for (int i = 0; i < days.Length; i++)
         {
             var day = days[i];
-            var cell = new Border { BorderThickness = new Thickness(1, 0, 0, 0), Background = Brushes.Transparent, ToolTip = "Doppelklick: ganztägiger Termin" };
+            var cell = new Border { BorderThickness = new Thickness(1, 0, 0, 0), Background = Brushes.Transparent, ToolTip = L.T("Doppelklick: ganztägiger Termin") };
             cell.SetResourceReference(Border.BorderBrushProperty, "Line2");
             cell.MouseLeftButtonDown += (_, a) => { if (a.ClickCount == 2) { CreateAllDay?.Invoke(day); a.Handled = true; } };
             cell.MouseRightButtonUp += (_, a) => { ContextDay?.Invoke(day); a.Handled = true; };
@@ -420,7 +420,7 @@ public sealed class WeekView : UserControl
         var color = ev != null ? ColorOf(ev) : Theme.Parse("#4f6bed");
         DateTime s = s0 > day ? s0 : day, en = e0 < day.AddDays(1) ? e0 : day.AddDays(1);
         var content = new StackPanel();
-        content.Children.Add(new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }.Title(ev?.Title ?? "Neu"));
+        content.Children.Add(new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }.Title(ev?.Title ?? L.T("Neu")));
         var t = new TextBlock { Text = $"{s0:HH:mm} – {e0:HH:mm}", FontSize = 11 };
         t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         content.Children.Add(t);
@@ -441,10 +441,10 @@ public sealed class WeekView : UserControl
         if (e.AllDay)
         {
             var last = e.End.AddDays(-1);
-            when = last.Date > e.Start.Date ? $"{e.Start:ddd d. MMM} – {last:ddd d. MMM}" : "ganztägig";
+            when = last.Date > e.Start.Date ? $"{e.Start.ToString(L.F("ddd d. MMM"))} – {last.ToString(L.F("ddd d. MMM"))}" : L.T("ganztägig");
         }
         else when = e.End.Date > e.Start.Date && e.End > e.Start.Date.AddDays(1)
-            ? $"{e.Start:ddd d. MMM HH:mm} – {e.End:ddd d. MMM HH:mm}"
+            ? $"{e.Start.ToString(L.F("ddd d. MMM HH:mm"))} – {e.End.ToString(L.F("ddd d. MMM HH:mm"))}"
             : $"{e.Start:HH:mm} – {e.End:HH:mm}";
         var s = e.Title + "\n" + when;
         if (e.Location != null) s += "\n" + e.Location;

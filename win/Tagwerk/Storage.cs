@@ -29,12 +29,32 @@ public sealed class DpapiAccountStore : IAccountStore
         catch { return []; }
     }
 
-    public void Save(List<Account> accounts)
+    public void Save(List<Account> accounts) => Write(path, JsonSerializer.SerializeToUtf8Bytes(accounts));
+
+    static void Write(string file, byte[] raw)
     {
-        var raw = JsonSerializer.SerializeToUtf8Bytes(accounts);
-        var tmp = path + ".tmp";
+        var tmp = file + ".tmp";
         System.IO.File.WriteAllBytes(tmp, ProtectedData.Protect(raw, Entropy, DataProtectionScope.CurrentUser));
-        System.IO.File.Move(tmp, path, true);
+        System.IO.File.Move(tmp, file, true);
+    }
+
+    // ---------- Google-Schlüssel (eigene Datei, gleich verschlüsselt) ----------
+    readonly string googlePath = Paths.File("google.bin");
+
+    public GoogleApp? LoadGoogleApp()
+    {
+        try
+        {
+            if (!System.IO.File.Exists(googlePath)) return null;
+            return JsonSerializer.Deserialize<GoogleApp>(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(googlePath), Entropy, DataProtectionScope.CurrentUser));
+        }
+        catch { return null; }
+    }
+
+    public void SaveGoogleApp(GoogleApp? app)
+    {
+        if (app == null) { try { System.IO.File.Delete(googlePath); } catch { } return; }
+        Write(googlePath, JsonSerializer.SerializeToUtf8Bytes(app));
     }
 }
 
@@ -66,6 +86,34 @@ public sealed class UiPrefs
     public double? WidgetHeight { get; set; }
     /// <summary>Beim Windows-Start nur das Widget zeigen (Fenster bleibt zu).</summary>
     public bool StartHidden { get; set; } = true;
+
+    // ---------- Einstellungen (Phase 5) ----------
+    /// <summary>Sprache: auto (wie Windows), de, en – gilt nach Neustart.</summary>
+    public string Lang { get; set; } = "auto";
+    /// <summary>Design: system, light, dark.</summary>
+    public string Theme { get; set; } = "system";
+    /// <summary>Hervorgehobene Tageszeit (Woche/Tag).</summary>
+    public int WorkStart { get; set; } = 8;
+    public int WorkEnd { get; set; } = 18;
+    /// <summary>Kalenderwochen in der Monatsansicht.</summary>
+    public bool WeekNumbers { get; set; }
+    /// <summary>Erinnerung für neue Termine (Minuten vorher, null = ohne).</summary>
+    public int? DefaultAlarm { get; set; }
+    /// <summary>Zuletzt eingeladene Personen (Vorschläge, neueste zuerst).</summary>
+    public List<Contact> Guests { get; set; } = [];
+    /// <summary>Einstellungen aus Tagwerk 1.x (Electron) wurden übernommen.</summary>
+    public bool Imported { get; set; }
+
+    /// <summary>Gäste merken (neueste zuerst, höchstens 300).</summary>
+    public void Remember(IEnumerable<Attendee> list)
+    {
+        var add = list.Select(a => new Contact(a.Name ?? "", a.Email)).ToList();
+        var keys = add.Select(a => a.Email.ToLowerInvariant()).ToHashSet();
+        Guests = [.. add, .. Guests.Where(g => !keys.Contains(g.Email.ToLowerInvariant()))];
+        if (Guests.Count > 300) Guests = Guests[..300];
+    }
+
+    public static bool Exists => System.IO.File.Exists(Paths.File("oberflaeche.json"));
 
     static string PathOf => Paths.File("oberflaeche.json");
 

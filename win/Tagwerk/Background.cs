@@ -25,6 +25,9 @@ public sealed class Background
     public event Action? Changed;
     /// <summary>Fälliger Hinweis: Termin, Text.</summary>
     public event Action<CalEvent, string>? Remind;
+    /// <summary>Google-Anmeldung abgelaufen (höchstens einmal in 20 Stunden je Konto).</summary>
+    public event Action<Account>? Relogin;
+    readonly Dictionary<string, DateTime> reloginSaid = new();
 
     public Background(SyncService sync, UiPrefs prefs)
     {
@@ -70,6 +73,12 @@ public sealed class Background
                     catch { Failed = true; }
                 }
                 Loaded = true;
+                foreach (var a in sync.Accounts.Where(a => sync.Relogin.Contains(a.Id)))
+                    if (!reloginSaid.TryGetValue(a.Id, out var t) || DateTime.Now - t > TimeSpan.FromHours(20))
+                    {
+                        reloginSaid[a.Id] = DateTime.Now;
+                        Relogin?.Invoke(a);
+                    }
                 Changed?.Invoke();
                 Check();
             } while (again);
@@ -81,6 +90,6 @@ public sealed class Background
     {
         var now = DateTime.Now;
         foreach (var d in Reminders.Find(Upcoming, now, prefs.RemindMin, prefs.Hidden.ToHashSet(), notified))
-            Remind?.Invoke(d.Event, Reminders.Body(d.Event, now, App.De));
+            Remind?.Invoke(d.Event, Reminders.Body(d.Event, now, L.Culture));
     }
 }

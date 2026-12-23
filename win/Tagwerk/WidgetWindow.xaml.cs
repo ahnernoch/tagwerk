@@ -76,16 +76,16 @@ public partial class WidgetWindow : Window
     public void Render()
     {
         var now = DateTime.Now;
-        DayName.Text = now.ToString("dddd", App.De).ToUpper(App.De);
-        DateText.Text = now.ToString("d. MMMM", App.De);
+        DayName.Text = now.ToString("dddd", L.Culture).ToUpper(L.Culture);
+        DateText.Text = now.ToString(L.F("d. MMMM"), L.Culture);
         List.Children.Clear();
         stops.Clear();
 
-        string? msg = !App.Sync.HasSources ? "Im Kalender ein Konto verbinden"
-            : !App.Bg.Loaded ? "Lädt …"
-            : App.Bg.Failed && App.Bg.Upcoming.Count == 0 ? "Keine Verbindung zu iCloud" : null;
-        var groups = msg == null ? Agenda.Build(App.Bg.Upcoming, now, App.Prefs.Hidden.ToHashSet(), App.De) : [];
-        if (msg == null && groups.Count == 0) msg = "Keine Termine in den nächsten 7 Tagen";
+        string? msg = !App.Sync.HasSources ? L.T("Im Kalender ein Konto verbinden")
+            : !App.Bg.Loaded ? L.T("Lädt …")
+            : App.Bg.Failed && App.Bg.Upcoming.Count == 0 ? L.T("Keine Verbindung") : null;
+        var groups = msg == null ? Agenda.Build(App.Bg.Upcoming, now, App.Prefs.Hidden.ToHashSet(), L.Culture) : [];
+        if (msg == null && groups.Count == 0) msg = L.T("Keine Termine in den nächsten 7 Tagen");
         if (msg != null)
         {
             List.Children.Add(Muted(new TextBlock { Text = msg, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 14, 4, 0) }));
@@ -98,7 +98,7 @@ public partial class WidgetWindow : Window
         {
             var head = Muted(new TextBlock
             {
-                Text = g.Label.ToUpper(App.De), FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 10, 4, 4),
+                Text = g.Label.ToUpper(L.Culture), FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 10, 4, 4),
             });
             List.Children.Add(head);
             stops.Add(head);
@@ -107,7 +107,7 @@ public partial class WidgetWindow : Window
             {
                 var c = Theme.Parse(colors.GetValueOrDefault(ev.CalendarUrl, "#3d5afe"));
                 var rel = Agenda.Relative(ev, now);
-                var row = Row(ev, c, rel, rel == "jetzt" ? new SolidColorBrush(Theme.Mix(c, panel, 0.14)) : null);
+                var row = Row(ev, c, rel, rel == Agenda.Now ? new SolidColorBrush(Theme.Mix(c, panel, 0.14)) : null);
                 List.Children.Add(row);
                 if (!first) stops.Add(row);
                 first = false;
@@ -121,7 +121,7 @@ public partial class WidgetWindow : Window
     {
         var title = new TextBlock { FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }.Title(ev.Title);
         var time = new TextBlock { FontSize = 12 };
-        time.Inlines.Add(new System.Windows.Documents.Run(ev.AllDay ? "ganztägig" : $"{ev.Start:HH:mm} – {ev.End:HH:mm}"));
+        time.Inlines.Add(new System.Windows.Documents.Run(ev.AllDay ? L.T("ganztägig") : $"{ev.Start:HH:mm} – {ev.End:HH:mm}"));
         if (rel != "")
         {
             var r = new System.Windows.Documents.Run("   " + rel) { FontWeight = FontWeights.SemiBold };

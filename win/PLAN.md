@@ -71,3 +71,31 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   Mausrad springt von Termin zu Termin, Klick öffnet den Termin. Menüs: Häkchen und Untermenüs. 39 Tests.
   Offen: Google-Hinweis „neu anmelden“ (Phase 5). Electron-Version gleichzeitig laufen lassen = doppelte Hinweise.
   - [ ] Auf dem PC testen
+- [x] Phase 5 (2026-12-23, noch nicht auf dem PC getestet):
+  **Google**: eigener Schlüssel (client_secret_….json wählen oder von Hand, DPAPI `google.bin`), Anmeldung im Browser
+  (Loopback per TcpListener + PKCE, `GoogleAuth` in Core), Zugangs-Token je Stunde aus dem Refresh-Token, CalDAV wie iCloud;
+  abgelaufene Anmeldung → Konto zeigt „Neu anmelden“, Infobereich-Meldung höchstens alle 20 h (Klick öffnet die Einstellungen).
+  Gleiches Konto neu anmelden behält die Id.
+  **Einladungen**: Teilnehmer + Organisator werden gelesen; Termin-Panel „Eingeladene“ mit Status (zugesagt/abgesagt/vielleicht/offen),
+  ✕ zum Ausladen, Eingabe mit Vorschlägen (zuletzt eingeladen + iCloud-Kontakte, Pfeiltasten/Enter), mehrere Adressen auf einmal.
+  Schreiben nur, wenn ich Organisator bin oder keiner da ist (ORGANIZER = eigene calendar-user-address-set-Adresse, ich als CHAIR,
+  Gäste NEEDS-ACTION/RSVP; vorhandene Gäste behalten ihren Status). Fremde Einladungen: nur Anzeige „Organisiert von …“.
+  **Englisch**: `L.T("deutscher Text")` + Wörterbuch `L.En.cs`, in XAML `{local:Tr '…'}`, Datumsformate über `L.F`, Fehler über `L.Err`;
+  Sprache Automatisch/Deutsch/English, gilt nach Neustart (Tagwerk startet sich auf Wunsch selbst neu).
+  **Einstellungen** (⚙ oben, Strg+, oder Infobereich): Konten (iCloud/Google/Abos hinzufügen, entfernen, neu anmelden, Google-Schlüssel ändern),
+  Allgemein (Sprache, Design System/Hell/Dunkel, Standardkalender, Standard-Erinnerung für neue Termine, KW in der Monatsansicht,
+  hervorgehobene Tageszeit, Autostart, nur Widget, Widget an/Vordergrund, Standard-Hinweis). Farben/Namen weiter per Rechtsklick in der Seitenleiste.
+  **Übernahme aus 1.x** (einmal beim Start, sonst Knopf in Einstellungen → Konten): prefs.json (Abos mit gleicher Id, Widget, Hinweise,
+  Design, Sprache, ausgeblendete Kalender) und oberflaeche.json (eigene Farben/Namen, Arbeitszeit, KW, Standard-Erinnerung/-kalender, gemerkte Gäste).
+  Bei schon benutzter Tagwerk-nativ nur Ergänzungen (Farben/Namen/Abos/Gäste), nichts überschrieben. 46 Tests.
+  Offen: Google-Konto konnte hier nicht echt getestet werden (nur Hilfsfunktionen), Kalender-Popup im Dunkelmodus noch hell.
+  - [ ] Auf dem PC testen (zusammen mit Phase 4):
+    1. Hintergrund: ✕ schließt nur, Infobereich-Menü, zweiter Start holt Fenster, Autostart + „nur Widget“, Neustart → nur Widget
+    2. Widget: verschieben/Größe gemerkt, Mausrad, Klick öffnet Termin, „im Vordergrund“
+    3. Hinweis: Termin in 3 min mit Erinnerung „Zum Ereigniszeitpunkt“/5 min → Windows-Meldung, Klick öffnet ihn
+    4. Einstellungen ⚙: alle Schalter, Design Hell/Dunkel fest, KW in Monatsansicht, Tageszeit 7–19, Standard-Erinnerung bei neuem Termin
+    5. Übernahme: Farben/Namen/Abos aus 1.6 da? (sonst Einstellungen → Konten → Übernehmen)
+    6. Google: Schlüssel-JSON wählen → Mit Google anmelden → Kalender erscheinen, Termin anlegen/ändern/löschen
+    7. Einladen: Termin mit 1 Gast (eigene Zweitadresse) → Mail kommt an, Status nach Zusage; Vorschläge aus Kontakten
+    8. Sprache English → Neustart → alles englisch (Menüs, Panel, Widget, Datumsformate)
+

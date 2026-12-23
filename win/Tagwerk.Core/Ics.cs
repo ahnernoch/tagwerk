@@ -124,6 +124,8 @@ public static class Ics
         return Make(ev, url, etag, calendarUrl, s, e) with { Id = url, OccurrenceStart = s };
     }
 
+    public static string Mailto(string v) => System.Text.RegularExpressions.Regex.Replace(v.Trim(), "^mailto:", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+
     static CalEvent Make(CalendarEvent ev, string url, string etag, string calendarUrl, DateTime s, DateTime e)
     {
         var alarms = new List<int>();
@@ -141,7 +143,7 @@ public static class Ics
             Url = url,
             Etag = etag,
             CalendarUrl = calendarUrl,
-            Title = string.IsNullOrWhiteSpace(ev.Summary) ? "(ohne Titel)" : ev.Summary.Trim(),
+            Title = string.IsNullOrWhiteSpace(ev.Summary) ? L.T("(ohne Titel)") : ev.Summary.Trim(),
             Start = s,
             End = e,
             AllDay = ev.DtStart is { HasTime: false },
@@ -150,7 +152,9 @@ public static class Ics
             Notes = N(ev.Description),
             Alarms = alarms.Distinct().ToList(),
             TravelMin = travel,
-            AttendeeCount = ev.Attendees.Count,
+            Attendees = ev.Attendees.Where(a => a.Value != null).Select(a => new Attendee(
+                Mailto(a.Value!.OriginalString), N(a.CommonName), (a.ParticipationStatus ?? "NEEDS-ACTION").ToLowerInvariant())).ToList(),
+            Organizer = ev.Organizer?.Value is { } o ? Mailto(o.OriginalString) : null,
         };
     }
 }

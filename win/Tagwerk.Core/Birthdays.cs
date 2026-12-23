@@ -58,10 +58,32 @@ public static partial class Birthdays
                 name = string.Join(" ", new[] { n.ElementAtOrDefault(1), n.ElementAtOrDefault(0) }.Where(x => !string.IsNullOrEmpty(x)));
             }
             if (name == "") name = Unesc(Val(Prop(lines, "ORG")).Split(';')[0]);
-            if (name == "") name = "Unbekannt";
+            if (name == "") name = L.T("Unbekannt");
             var uid = Unesc(Val(Prop(lines, "UID")));
             if (uid == "") uid = $"{name}{b.month}{b.day}";
             list.Add(new Birthday(uid, name, b.month, b.day, b.year));
+        }
+        return list;
+    }
+
+    /// <summary>Name + E-Mail-Adressen aller Kontakte (Vorschläge beim Einladen).</summary>
+    public static List<Contact> ParseEmails(IEnumerable<string> cards)
+    {
+        var list = new List<Contact>();
+        foreach (var raw in cards)
+        {
+            var lines = Lines(raw);
+            var name = Unesc(Val(Prop(lines, "FN")));
+            if (name == "")
+            {
+                var n = Val(Prop(lines, "N")).Split(';').Select(Unesc).ToArray();
+                name = string.Join(" ", new[] { n.ElementAtOrDefault(1), n.ElementAtOrDefault(0) }.Where(x => !string.IsNullOrEmpty(x)));
+            }
+            foreach (var l in lines.Where(l => Regex.IsMatch(l, @"^(?:[\w-]+\.)?EMAIL[;:]", RegexOptions.IgnoreCase)))
+            {
+                var email = Regex.Replace(Unesc(Val(l)), "^mailto:", "", RegexOptions.IgnoreCase).Trim();
+                if (IcsWriter.IsMail(email)) list.Add(new Contact(name, email));
+            }
         }
         return list;
     }
@@ -89,7 +111,7 @@ public static partial class Birthdays
                     AllDay = true,
                     OccurrenceStart = s,
                     Repeat = Repeat.Yearly,
-                    Notes = age > 0 ? $"wird {age} (geboren {b.Day}.{b.Month}.{b.Year})" : null,
+                    Notes = age > 0 ? L.T("wird {0} (geboren {1})", age, L.English ? $"{b.Day}/{b.Month}/{b.Year}" : $"{b.Day}.{b.Month}.{b.Year}") : null,
                 });
             }
         return res;

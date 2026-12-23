@@ -94,6 +94,13 @@ public static class IcsWriter
         public string? Get(string n) => Props.FirstOrDefault(l => NameOf(l) == n);
         public void Remove(string n) => Items.RemoveAll(i => i is string s && NameOf(s) == n);
 
+        /// <summary>Eigenschaft zusätzlich anhängen (vor den Unterblöcken).</summary>
+        public void Add(string line)
+        {
+            int idx = Items.FindIndex(i => i is Block);
+            if (idx < 0) Items.Add(line); else Items.Insert(idx, line);
+        }
+
         /// <summary>Eigenschaft ersetzen (an der alten Stelle) oder vor den Unterblöcken anhängen.</summary>
         public void Set(string n, string line)
         {
@@ -225,18 +232,19 @@ public static class IcsWriter
     // ---------- Anwenden ----------
 
     /// <summary>Neues Kalenderobjekt mit einem Termin.</summary>
-    public static string Create(string uid, EventFields f, TimeZoneInfo? local = null, DateTime? nowUtc = null)
+    public static string Create(string uid, EventFields f, TimeZoneInfo? local = null, DateTime? nowUtc = null, string? me = null)
     {
         var now = nowUtc ?? DateTime.UtcNow;
         var ics = $"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Tagwerk//DE\r\nCALSCALE:GREGORIAN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nCREATED:{Stamp(now)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-        return Apply(ics, f, null, null, local, now);
+        return Apply(ics, f, null, null, local, now, me);
     }
 
     /// <summary>
     /// Felder auf den Haupttermin anwenden. <paramref name="orig"/>: bisheriger Stand (nur Geändertes wird geschrieben; null = alles).
     /// <paramref name="shiftFrom"/>: bei Serien der Beginn des bearbeiteten Vorkommens – die ganze Serie wird um dieselbe Differenz verschoben.
     /// </summary>
-    public static string Apply(string ics, EventFields f, EventFields? orig, DateTime? shiftFrom = null, TimeZoneInfo? local = null, DateTime? nowUtc = null)
+    /// <param name="me">Eigene Kalenderadresse (Organisator bei Einladungen); ohne sie bleiben die Teilnehmer unverändert.</param>
+    public static string Apply(string ics, EventFields f, EventFields? orig, DateTime? shiftFrom = null, TimeZoneInfo? local = null, DateTime? nowUtc = null, string? me = null)
     {
         local ??= TimeZoneInfo.Local;
         var now = nowUtc ?? DateTime.UtcNow;
@@ -362,6 +370,31 @@ public static class IcsWriter
             ev.Items.Add(none);
         }
 
+        // ---- Eingeladene (nur wenn ich Organisator bin oder es noch keinen gibt) ----
+        if (f.Attendees != null && !string.IsNullOrWhiteSpace(me) && (orig?.Attendees == null || !SameGuests(f.Attendees, orig.Attendees, me)))
+        {
+            var org = ev.Get("ORGANIZER") is { } ol ? Ics.Mailto(ValueOf(ol)) : null;
+            if (org == null || org.Equals(me, StringComparison.OrdinalIgnoreCase))
+            {
+                var old = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var l in ev.Props.Where(l => NameOf(l) == "ATTENDEE")) old.TryAdd(Ics.Mailto(ValueOf(l)), l);
+                ev.Remove("ATTENDEE");
+                ev.Remove("ORGANIZER");
+                var guests = Guests(f.Attendees, me);
+                if (guests.Count > 0)
+                {
+                    ev.Add("ORGANIZER:mailto:" + me);
+                    ev.Add("ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=CHAIR;PARTSTAT=ACCEPTED:mailto:" + me);
+                    foreach (var g in guests)
+                    {
+                        if (old.TryGetValue(g.Email, out var prev)) { ev.Add(prev); continue; }
+                        var cn = string.IsNullOrWhiteSpace(g.Name) ? "" : $";CN=\"{g.Name.Replace("\"", "'").Trim()}\"";
+                        ev.Add($"ATTENDEE{cn};CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{g.Email.Trim()}");
+                    }
+                }
+            }
+        }
+
         ev.Set("DTSTAMP", "DTSTAMP:" + Stamp(now));
         ev.Set("LAST-MODIFIED", "LAST-MODIFIED:" + Stamp(now));
         if (orig == null) ev.Set("SEQUENCE", "SEQUENCE:0");
@@ -376,4 +409,17 @@ public static class IcsWriter
             if (i is Block b) b.Write(outLines); else outLines.Add((string)i);
         return Join(outLines);
     }
+
+    static readonly System.Text.RegularExpressions.Regex MailRx = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+
+    public static bool IsMail(string s) => MailRx.IsMatch(s.Trim());
+
+    /// <summary>Gäste ohne mich selbst, ohne Doppelte und ungültige Adressen.</summary>
+    static List<Attendee> Guests(IEnumerable<Attendee> list, string? me) => list
+        .Where(a => IsMail(a.Email) && !a.Email.Trim().Equals(me?.Trim(), StringComparison.OrdinalIgnoreCase))
+        .DistinctBy(a => a.Email.Trim().ToLowerInvariant()).ToList();
+
+    static bool SameGuests(IEnumerable<Attendee> a, IEnumerable<Attendee> b, string? me) =>
+        Guests(a, me).Select(x => x.Email.Trim().ToLowerInvariant()).ToHashSet()
+            .SetEquals(Guests(b, me).Select(x => x.Email.Trim().ToLowerInvariant()));
 }

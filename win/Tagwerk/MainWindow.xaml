@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Tagwerk"
-        Title="Tagwerk" Width="1200" Height="800" MinWidth="720" MinHeight="480"
+        Title="{local:Tr 'Tagwerk'}" Width="1200" Height="800" MinWidth="720" MinHeight="480"
         Icon="pack://application:,,,/Assets/icon.ico"
         Background="{DynamicResource Bg}" FontFamily="{DynamicResource UiFont}" FontSize="14"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
@@ -19,7 +19,7 @@
         <StackPanel Margin="14">
           <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <Image Source="pack://application:,,,/Assets/icon-64.png" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality"/>
-            <TextBlock Text="Tagwerk" FontSize="17" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            <TextBlock Text="{local:Tr 'Tagwerk'}" FontSize="17" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
 
           <StackPanel x:Name="Mini" Margin="0,0,0,10"/>
@@ -27,23 +27,23 @@
           <Border BorderBrush="{DynamicResource Line2}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,6,0,0">
             <StackPanel>
               <DockPanel Margin="0,0,0,6">
-                <TextBlock Text="KALENDER" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                <TextBlock Text="{local:Tr 'KALENDER'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
                 <Border x:Name="SyncBadge" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
                   <TextBlock x:Name="SyncText" FontSize="11" FontWeight="Medium" Text=""/>
                 </Border>
               </DockPanel>
               <StackPanel x:Name="CalList"/>
-              <Button x:Name="ShowAllBtn" Content="alle anzeigen" Style="{StaticResource Ghost}" FontSize="12" Padding="0,2" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnShowAll"/>
+              <Button x:Name="ShowAllBtn" Content="{local:Tr 'alle anzeigen'}" Style="{StaticResource Ghost}" FontSize="12" Padding="0,2" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnShowAll"/>
             </StackPanel>
           </Border>
 
           <Border BorderBrush="{DynamicResource Line2}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
             <StackPanel>
-              <TextBlock Text="KONTEN" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+              <TextBlock Text="{local:Tr 'KONTEN'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
               <StackPanel x:Name="AccountList"/>
               <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                <Button Content="iCloud verbinden …" FontSize="12" Padding="8,3" Click="OnLogin"/>
-                <Button Content="Abo hinzufügen …" FontSize="12" Padding="8,3" Margin="6,0,0,0" Click="OnAddSub" ToolTip="Kalender-Abo (webcal/ics), z. B. Feiertage oder Spielpläne"/>
+                <Button Content="{local:Tr 'Konto hinzufügen …'}" FontSize="12" Padding="8,3" Click="OnAccounts" ToolTip="{local:Tr 'iCloud oder Google verbinden'}"/>
+                <Button Content="{local:Tr 'Abo hinzufügen …'}" FontSize="12" Padding="8,3" Margin="6,0,0,0" Click="OnAddSub" ToolTip="{local:Tr 'Kalender-Abo (webcal/ics), z. B. Feiertage oder Spielpläne'}"/>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -57,9 +57,9 @@
         <DockPanel>
           <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
             <Grid Margin="0,0,8,0">
-              <TextBox x:Name="SearchBox" Width="190" Padding="6,3" VerticalContentAlignment="Center" ToolTip="Termine suchen (Strg+F)"
+              <TextBox x:Name="SearchBox" Width="190" Padding="6,3" VerticalContentAlignment="Center" ToolTip="{local:Tr 'Termine suchen (Strg+F)'}"
                        TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKey"/>
-              <TextBlock x:Name="SearchHint" Text="🔍 Suchen" IsHitTestVisible="False" Margin="9,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Muted}"/>
+              <TextBlock x:Name="SearchHint" Text="{local:Tr '🔍 Suchen'}" IsHitTestVisible="False" Margin="9,0,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Muted}"/>
               <Popup x:Name="SearchPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-200">
                 <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Width="390" MaxHeight="460" Margin="0,4,8,8">
                   <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.18"/></Border.Effect>
@@ -67,19 +67,20 @@
                 </Border>
               </Popup>
             </Grid>
-            <Button x:Name="RefreshBtn" Content="⟳" ToolTip="Neu abgleichen (F5)" Padding="9,4" Click="OnRefresh"/>
-            <Button Content="+ Termin" Style="{StaticResource Primary}" Margin="8,0,0,0" Padding="12,4" ToolTip="Neuer Termin (Strg+N)" Click="OnNew"/>
+            <Button Content="⚙" ToolTip="{local:Tr 'Einstellungen (Strg+,)'}" Padding="9,4" Margin="0,0,6,0" Click="OnSettings"/>
+            <Button x:Name="RefreshBtn" Content="⟳" ToolTip="{local:Tr 'Neu abgleichen (F5)'}" Padding="9,4" Click="OnRefresh"/>
+            <Button Content="{local:Tr '+ Termin'}" Style="{StaticResource Primary}" Margin="8,0,0,0" Padding="12,4" ToolTip="{local:Tr 'Neuer Termin (Strg+N)'}" Click="OnNew"/>
           </StackPanel>
           <Border x:Name="ViewSwitch" DockPanel.Dock="Right" Background="{DynamicResource Line2}" CornerRadius="7" Padding="2" Margin="0,0,10,0">
             <StackPanel Orientation="Horizontal">
-              <Button x:Name="VDay" Content="Tag" Tag="Day" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="Tag (D)"/>
-              <Button x:Name="V3" Content="3 Tage" Tag="ThreeDay" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="3 Tage (3)"/>
-              <Button x:Name="VWeek" Content="Woche" Tag="Week" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="Woche (W)"/>
-              <Button x:Name="VMonth" Content="Monat" Tag="Month" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="Monat (M)"/>
+              <Button x:Name="VDay" Content="{local:Tr 'Tag'}" Tag="Day" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="{local:Tr 'Tag (D)'}"/>
+              <Button x:Name="V3" Content="{local:Tr '3 Tage'}" Tag="ThreeDay" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="{local:Tr '3 Tage (3)'}"/>
+              <Button x:Name="VWeek" Content="{local:Tr 'Woche'}" Tag="Week" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="{local:Tr 'Woche (W)'}"/>
+              <Button x:Name="VMonth" Content="{local:Tr 'Monat'}" Tag="Month" Style="{StaticResource Ghost}" Padding="10,3" Click="OnView" ToolTip="{local:Tr 'Monat (M)'}"/>
             </StackPanel>
           </Border>
           <StackPanel Orientation="Horizontal">
-            <Button Content="Heute" Click="OnToday" Margin="0,0,10,0" ToolTip="Heute (T)"/>
+            <Button Content="{local:Tr 'Heute'}" Click="OnToday" Margin="0,0,10,0" ToolTip="{local:Tr 'Heute (T)'}"/>
             <Button x:Name="PrevBtn" Content="‹" Padding="10,4" Click="OnPrev"/>
             <Button x:Name="NextBtn" Content="›" Padding="10,4" Click="OnNext" Margin="2,0,12,0"/>
             <TextBlock x:Name="MonthTitle" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -99,14 +100,15 @@
         </Border>
         <!-- Willkommen (noch kein Konto) -->
         <Border x:Name="Welcome" Background="{DynamicResource Panel}" Visibility="Collapsed">
-          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380">
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480">
             <Image Source="pack://application:,,,/Assets/icon-64.png" Width="56" Height="56" Margin="0,0,0,14"/>
-            <TextBlock Text="Willkommen bei Tagwerk" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="Verbinde deinen iCloud-Kalender, um deine Termine zu sehen. Oder füge ein Kalender-Abo hinzu." Foreground="{DynamicResource Muted}"
+            <TextBlock Text="{local:Tr 'Willkommen bei Tagwerk'}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="{local:Tr 'Verbinde deinen iCloud- oder Google-Kalender, um deine Termine zu sehen. Oder füge ein Kalender-Abo hinzu.'}" Foreground="{DynamicResource Muted}"
                        TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,16"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-              <Button Content="Mit iCloud verbinden" Style="{StaticResource Primary}" Padding="16,7" Click="OnLogin"/>
-              <Button Content="Abo hinzufügen" Padding="14,7" Margin="8,0,0,0" Click="OnAddSub"/>
+              <Button Content="{local:Tr 'Mit iCloud verbinden'}" Style="{StaticResource Primary}" Padding="16,7" Click="OnLogin"/>
+              <Button Content="{local:Tr 'Mit Google verbinden'}" Padding="14,7" Margin="8,0,0,0" Click="OnGoogle"/>
+              <Button Content="{local:Tr 'Abo hinzufügen'}" Padding="14,7" Margin="8,0,0,0" Click="OnAddSub"/>
             </StackPanel>
           </StackPanel>
         </Border>

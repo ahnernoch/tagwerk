@@ -52,7 +52,7 @@ public partial class SubWindow : Window
     {
         Error.Visibility = Visibility.Collapsed;
         Ok.IsEnabled = false;
-        Ok.Content = "Prüfe …";
+        Ok.Content = L.T("Prüfe …");
         try
         {
             await sync.AddSubscriptionAsync(Url.Text, SubName.Text, color);
@@ -60,13 +60,13 @@ public partial class SubWindow : Window
         }
         catch (Exception ex)
         {
-            Error.Text = ex is DavException ? ex.Message : "Abo nicht erreichbar: " + ex.Message;
+            Error.Text = L.Err(ex is DavException ? ex.Message : "Abo nicht erreichbar: " + ex.Message);
             Error.Visibility = Visibility.Visible;
         }
         finally
         {
             Ok.IsEnabled = true;
-            Ok.Content = "Abonnieren";
+            Ok.Content = L.T("Abonnieren");
         }
     }
 }

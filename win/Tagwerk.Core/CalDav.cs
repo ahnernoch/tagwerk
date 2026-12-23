@@ -9,6 +9,8 @@ public sealed class DavException(string message, HttpStatusCode? status = null) 
 {
     public HttpStatusCode? Status { get; } = status;
     public bool Conflict => Status == HttpStatusCode.PreconditionFailed;
+    /// <summary>Google-Anmeldung abgelaufen: Konto muss neu angemeldet werden.</summary>
+    public bool Relogin { get; init; }
 }
 
 /// <summary>Ein Kalenderobjekt (.ics) vom Server.</summary>
@@ -25,15 +27,29 @@ public sealed class CalDavClient
     static readonly XNamespace A = "http://apple.com/ns/ical/";
 
     readonly HttpClient http;
-    readonly string auth;
+    readonly Func<CancellationToken, Task<string>> auth;
     readonly Uri server;
     Uri? home;
 
+    /// <summary>Name für Kalender ohne Namen.</summary>
+    public string DefaultName { get; init; } = "iCloud";
+    public string UnauthorizedMessage { get; init; } = "Anmeldung fehlgeschlagen – Apple-ID oder app-spezifisches Passwort falsch?";
+
     public CalDavClient(HttpClient http, string user, string pass, Uri? server = null)
+        : this(http, Basic(user, pass), server ?? ICloud) { }
+
+    /// <summary>Mit eigener Anmeldung (z. B. Google: „Bearer …“, wird bei jeder Anfrage geholt).</summary>
+    public CalDavClient(HttpClient http, Func<CancellationToken, Task<string>> auth, Uri server)
     {
         this.http = http;
-        auth = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + pass));
-        this.server = server ?? ICloud;
+        this.auth = auth;
+        this.server = server;
+    }
+
+    static Func<CancellationToken, Task<string>> Basic(string user, string pass)
+    {
+        var h = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + pass));
+        return _ => Task.FromResult(h);
     }
 
     /// <summary>HttpClient ohne automatische Weiterleitung (sonst fällt die Anmeldung beim Hostwechsel weg).</summary>
@@ -51,7 +67,7 @@ public sealed class CalDavClient
         for (int hop = 0; hop < 5; hop++)
         {
             var req = new HttpRequestMessage(new HttpMethod(method), url);
-            req.Headers.TryAddWithoutValidation("Authorization", auth);
+            req.Headers.TryAddWithoutValidation("Authorization", await auth(ct));
             req.Headers.UserAgent.ParseAdd("Tagwerk/2.0");
             if (method is "PROPFIND" or "REPORT") req.Headers.Add("Depth", depth.ToString());
             foreach (var (n, v) in headers ?? []) req.Headers.TryAddWithoutValidation(n, v);
@@ -64,7 +80,7 @@ public sealed class CalDavClient
                 continue;
             }
             if (res.StatusCode == HttpStatusCode.Unauthorized)
-                throw new DavException("Anmeldung fehlgeschlagen – Apple-ID oder app-spezifisches Passwort falsch?", res.StatusCode);
+                throw new DavException(UnauthorizedMessage, res.StatusCode);
             if (res.StatusCode == HttpStatusCode.PreconditionFailed)
                 throw new DavException("Der Termin wurde inzwischen woanders geändert. Bitte neu laden und noch einmal versuchen.", res.StatusCode);
             if (allow404 && res.StatusCode == HttpStatusCode.NotFound) return (res, url);
@@ -114,10 +130,23 @@ public sealed class CalDavClient
               <d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><cs:getctag/><c:supported-calendar-component-set/></d:prop>
             </d:propfind>
             """, 1, ct);
-        return ParseCalendars(doc, url);
+        return ParseCalendars(doc, url, DefaultName);
     }
 
-    internal static List<(string Url, string Name, string? Color, string? CTag)> ParseCalendars(XDocument doc, Uri baseUrl)
+    /// <summary>Eigene Kalenderadressen (calendar-user-address-set, ohne „mailto:“).</summary>
+    public async Task<List<string>> AddressesAsync(CancellationToken ct = default)
+    {
+        var (doc, url) = await Xml("PROPFIND", server,
+            """<d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>""", 0, ct);
+        var principal = Href(doc.Descendants(D + "current-user-principal").FirstOrDefault());
+        if (principal == null) return [];
+        var (doc2, _) = await Xml("PROPFIND", new Uri(url, principal),
+            """<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-user-address-set/></d:prop></d:propfind>""", 0, ct);
+        return doc2.Descendants(C + "calendar-user-address-set").Elements(D + "href").Select(h => h.Value.Trim())
+            .Where(h => h.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)).Select(h => h[7..].Trim()).ToList();
+    }
+
+    internal static List<(string Url, string Name, string? Color, string? CTag)> ParseCalendars(XDocument doc, Uri baseUrl, string defaultName = "iCloud")
     {
         var list = new List<(string, string, string?, string?)>();
         foreach (var r in doc.Descendants(D + "response"))
@@ -135,7 +164,7 @@ public sealed class CalDavClient
             var color = P(A + "calendar-color")?.Value.Trim();
             if (color is { Length: >= 7 } && color[0] == '#') color = color[..7]; else color = null;
             var name = P(D + "displayname")?.Value.Trim();
-            list.Add((new Uri(baseUrl, href).AbsoluteUri, string.IsNullOrEmpty(name) ? "iCloud" : name, color, P(CS + "getctag")?.Value.Trim()));
+            list.Add((new Uri(baseUrl, href).AbsoluteUri, string.IsNullOrEmpty(name) ? defaultName : name, color, P(CS + "getctag")?.Value.Trim()));
         }
         return list;
     }

@@ -35,6 +35,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         hidden = [.. prefs.Hidden];
+        ApplyPrefs();
+        Panel.MyAddresses = sync.MyAddresses;
+        Panel.Remembered = () => prefs.Guests;
+        Panel.Contacts = () => sync.ContactsAsync();
         RestorePlacement();
         Theme.DarkTitleBar(this);
         view = Enum.TryParse<ViewKind>(prefs.View, out var v) ? v : ViewKind.Week;
@@ -72,6 +76,41 @@ public partial class MainWindow : Window
             timer.Start();
         };
         PreviewKeyDown += OnKey;
+    }
+
+    void ApplyPrefs()
+    {
+        Week.WorkStart = prefs.WorkStart;
+        Week.WorkEnd = prefs.WorkEnd;
+        Month.WeekNumbers = prefs.WeekNumbers;
+    }
+
+    /// <summary>Einstellungen geändert (reload: Konten/Abos – neu abgleichen).</summary>
+    public void SettingsChanged(bool reload)
+    {
+        ApplyPrefs();
+        hidden.Clear();
+        hidden.UnionWith(prefs.Hidden);
+        if (reload)
+        {
+            cache.Clear();
+            searchPool = null;
+            if (Panel.Visibility == Visibility.Visible) ClosePanel();
+            _ = RefreshAll();
+            ShowErrors();
+        }
+        UpdateSidebar();
+        Render();
+    }
+
+    void OnSettings(object s, RoutedEventArgs e) => App.ShowSettings("allgemein");
+    void OnAccounts(object s, RoutedEventArgs e) => App.ShowSettings("konten");
+
+    async void OnGoogle(object s, RoutedEventArgs e)
+    {
+        if (new GoogleWindow(sync) { Owner = this }.ShowDialog() != true) return;
+        await RefreshAll();
+        App.DataChanged();
     }
 
     /// <summary>Windows hat zwischen Hell und Dunkel gewechselt (von App gemeldet).</summary>
@@ -140,13 +179,13 @@ public partial class MainWindow : Window
 
     string ViewTitle()
     {
-        if (view == ViewKind.Month) return cursor.ToString("MMMM yyyy", App.De);
-        if (view == ViewKind.Day) return cursor.ToString("dddd, d. MMMM yyyy", App.De);
+        if (view == ViewKind.Month) return cursor.ToString("MMMM yyyy", L.Culture);
+        if (view == ViewKind.Day) return cursor.ToString(L.F("dddd, d. MMMM yyyy"), L.Culture);
         var d = Days();
-        if (d[0].Month == d[^1].Month) return d[0].ToString("MMMM yyyy", App.De);
+        if (d[0].Month == d[^1].Month) return d[0].ToString("MMMM yyyy", L.Culture);
         return d[0].Year == d[^1].Year
-            ? $"{d[0].ToString("MMM", App.De)} – {d[^1].ToString("MMM yyyy", App.De)}"
-            : $"{d[0].ToString("MMM yyyy", App.De)} – {d[^1].ToString("MMM yyyy", App.De)}";
+            ? $"{d[0].ToString("MMM", L.Culture)} – {d[^1].ToString("MMM yyyy", L.Culture)}"
+            : $"{d[0].ToString("MMM yyyy", L.Culture)} – {d[^1].ToString("MMM yyyy", L.Culture)}";
     }
 
     void OnToday(object s, RoutedEventArgs e) => Go(DateTime.Today);
@@ -158,6 +197,7 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { OnNew(this, e); e.Handled = true; return; }
         if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; return; }
+        if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control) { App.ShowSettings("allgemein"); e.Handled = true; return; }
         if (e.OriginalSource is TextBox or PasswordBox or ComboBox or ComboBoxItem || Panel.IsKeyboardFocusWithin) return;
         switch (e.Key)
         {
@@ -185,10 +225,11 @@ public partial class MainWindow : Window
     {
         if (syncing || !sync.HasSources) { UpdateSidebar(); return; }
         syncing = true;
-        if (!quiet) Badge("syncing", "Abgleich …");
+        if (!quiet) Badge("syncing", L.T("Abgleich …"));
         try
         {
             await sync.LoadCalendarsAsync(force: !quiet);
+            foreach (var a in sync.Accounts) _ = sync.MyAddressAsync(a); // für Einladungen: bin ich der Organisator?
             lastRefresh = DateTime.Now;
             Invalidate();
             await LoadRange(quiet);
@@ -205,7 +246,7 @@ public partial class MainWindow : Window
         var need = months.Where(m => { var f = RangeOf(m).from; return !cache.ContainsKey(f) || stale.Contains(f); }).ToList();
         if (need.Count > 0)
         {
-            if (!quiet) Badge("syncing", "Abgleich …");
+            if (!quiet) Badge("syncing", L.T("Abgleich …"));
             try
             {
                 foreach (var m in need)
@@ -214,11 +255,11 @@ public partial class MainWindow : Window
                     cache[from] = await sync.LoadEventsAsync(from, to);
                     stale.Remove(from);
                 }
-                Badge("ok", "aktuell");
+                Badge("ok", L.T("aktuell"));
             }
             catch (Exception)
             {
-                Badge("error", "Fehler");
+                Badge("error", L.T("Fehler"));
             }
             ShowErrors();
             if (my != version) return; // inzwischen weitergeblättert
@@ -261,9 +302,13 @@ public partial class MainWindow : Window
             Week.Show(Days(), EventsShown(), Cals, hidden);
         }
         Welcome.Visibility = sync.HasSources ? Visibility.Collapsed : Visibility.Visible;
-        string unit = view switch { ViewKind.Month => "Monat", ViewKind.Week => "Woche", ViewKind.Day => "Tag", _ => "3 Tage" };
-        PrevBtn.ToolTip = (view == ViewKind.Week ? "Vorige " : view == ViewKind.ThreeDay ? "" : "Voriger ") + unit + (view == ViewKind.ThreeDay ? " zurück" : "");
-        NextBtn.ToolTip = (view == ViewKind.Week ? "Nächste " : view == ViewKind.ThreeDay ? "" : "Nächster ") + unit + (view == ViewKind.ThreeDay ? " vor" : "");
+        (PrevBtn.ToolTip, NextBtn.ToolTip) = view switch
+        {
+            ViewKind.Month => (L.T("Voriger Monat"), L.T("Nächster Monat")),
+            ViewKind.Week => (L.T("Vorige Woche"), L.T("Nächste Woche")),
+            ViewKind.Day => (L.T("Voriger Tag"), L.T("Nächster Tag")),
+            _ => (L.T("3 Tage zurück"), L.T("3 Tage vor")),
+        };
         foreach (var b in new[] { VDay, V3, VWeek, VMonth })
         {
             bool on = (string)b.Tag == view.ToString();
@@ -292,13 +337,13 @@ public partial class MainWindow : Window
         var prev = Nav("‹", -1);
         DockPanel.SetDock(prev, Dock.Right);
         head.Children.Add(prev);
-        head.Children.Add(new TextBlock { Text = month.ToString("MMMM yyyy", App.De), FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = month.ToString("MMMM yyyy", L.Culture), FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
         Mini.Children.Add(head);
 
         var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 };
         for (int i = 0; i < 7; i++)
         {
-            var t = new TextBlock { Text = App.De.DateTimeFormat.AbbreviatedDayNames[(i + 1) % 7][..2], FontSize = 10, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
+            var t = new TextBlock { Text = L.Culture.DateTimeFormat.AbbreviatedDayNames[(i + 1) % 7][..2], FontSize = 10, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
             t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             grid.Children.Add(t);
         }
@@ -338,8 +383,8 @@ public partial class MainWindow : Window
 
     void ShowErrors()
     {
-        var msgs = sync.Accounts.Where(a => sync.Errors.ContainsKey(a.Id)).Select(a => $"{a.Label}: {sync.Errors[a.Id]}")
-            .Concat(sync.Subscriptions.Where(x => sync.SubErrors.ContainsKey(x.Id)).Select(x => $"Abo „{x.Name}“: {sync.SubErrors[x.Id]}")).ToList();
+        var msgs = sync.Accounts.Where(a => sync.Errors.ContainsKey(a.Id)).Select(a => $"{a.Label}: {L.Err(sync.Errors[a.Id])}")
+            .Concat(sync.Subscriptions.Where(x => sync.SubErrors.ContainsKey(x.Id)).Select(x => L.T("Abo „{0}“: {1}", x.Name, L.Err(sync.SubErrors[x.Id])))).ToList();
         ErrorText.Text = string.Join("\n", msgs);
         ErrorBar.Visibility = msgs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -361,7 +406,7 @@ public partial class MainWindow : Window
         ShowAllBtn.Visibility = sync.Calendars.Any(c => hidden.Contains(c.Url)) ? Visibility.Visible : Visibility.Collapsed;
         if (sync.Calendars.Count == 0)
         {
-            var t = new TextBlock { Text = !sync.HasSources ? "Noch kein Konto verbunden." : "Keine Kalender geladen.", FontSize = 12, TextWrapping = TextWrapping.Wrap };
+            var t = new TextBlock { Text = L.T(!sync.HasSources ? "Noch kein Konto verbunden." : "Keine Kalender geladen."), FontSize = 12, TextWrapping = TextWrapping.Wrap };
             t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             CalList.Children.Add(t);
         }
@@ -370,20 +415,21 @@ public partial class MainWindow : Window
         foreach (var a in sync.Accounts)
         {
             var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            var del = new Button { Content = "Abmelden", FontSize = 11, Padding = new Thickness(6, 1, 6, 1), Style = (Style)FindResource("Ghost") };
-            del.Click += (_, _) => Logout(a);
+            bool relogin = sync.Relogin.Contains(a.Id);
+            var del = new Button { Content = L.T(relogin ? "Neu anmelden" : "Abmelden"), FontSize = 11, Padding = new Thickness(6, 1, 6, 1), Style = (Style)FindResource(relogin ? "Primary" : "Ghost") };
+            del.Click += (_, _) => { if (relogin) OnGoogle(this, new RoutedEventArgs()); else Logout(a); };
             DockPanel.SetDock(del, Dock.Right);
             row.Children.Add(del);
             var info = new StackPanel();
-            var lbl = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = "iCloud-Konto (Apple-ID): " + a.Label };
-            lbl.Inlines.Add(new System.Windows.Documents.Run("iCloud") { FontWeight = FontWeights.SemiBold });
+            var lbl = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = L.T(a.IsGoogle ? "Google-Konto: {0}" : "iCloud-Konto (Apple-ID): {0}", a.Label) };
+            lbl.Inlines.Add(new System.Windows.Documents.Run(a.IsGoogle ? "Google" : "iCloud") { FontWeight = FontWeights.SemiBold });
             var mail = new System.Windows.Documents.Run(" · " + a.Label);
             mail.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Muted");
             lbl.Inlines.Add(mail);
             info.Children.Add(lbl);
             if (sync.Errors.TryGetValue(a.Id, out var err))
             {
-                var t = new TextBlock { Text = err, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+                var t = new TextBlock { Text = L.Err(err), FontSize = 11, TextWrapping = TextWrapping.Wrap };
                 t.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
                 info.Children.Add(t);
             }
@@ -400,20 +446,20 @@ public partial class MainWindow : Window
         var dot = new Ellipse { Width = 11, Height = 11, Stroke = color, StrokeThickness = 2, Fill = on ? color : Brushes.Transparent, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         var name = new TextBlock { Text = c.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         if (!on) name.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        var row = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 3, 0, 3), ToolTip = on ? "Ausblenden" : "Einblenden" };
+        var row = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 3, 0, 3) };
         row.Children.Add(dot);
         row.Children.Add(name);
-        row.ToolTip = (on ? "Ausblenden" : "Einblenden") + "\nDoppelklick: nur diesen anzeigen\nRechtsklick: Farbe, Name …";
+        row.ToolTip = L.T(on ? "Ausblenden" : "Einblenden") + "\n" + L.T("Doppelklick: nur diesen anzeigen") + "\n" + L.T("Rechtsklick: Farbe, Name …");
 
         var menu = new ContextMenu();
-        menu.Items.Add(Item("Nur diesen anzeigen", () => OnlyCalendar(c.Url)));
-        if (hidden.Count > 0) menu.Items.Add(Item("Alle anzeigen", () => OnShowAll(this, new RoutedEventArgs())));
+        menu.Items.Add(Item(L.T("Nur diesen anzeigen"), () => OnlyCalendar(c.Url)));
+        if (hidden.Count > 0) menu.Items.Add(Item(L.T("Alle anzeigen"), () => OnShowAll(this, new RoutedEventArgs())));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Umbenennen …", () => StartRename(row, name, c)));
-        var colors = new MenuItem { Header = "Farbe" };
+        menu.Items.Add(Item(L.T("Umbenennen …"), () => StartRename(row, name, c)));
+        var colors = new MenuItem { Header = L.T("Farbe") };
         foreach (var (hex, label) in Palette)
         {
-            var mi = Item(label, () => SetCalColor(c.Url, hex));
+            var mi = Item(L.T(label), () => SetCalColor(c.Url, hex));
             mi.Icon = new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Theme.Parse(hex)) };
             if (string.Equals(hex, c.Color, StringComparison.OrdinalIgnoreCase)) mi.FontWeight = FontWeights.SemiBold;
             colors.Items.Add(mi);
@@ -422,15 +468,15 @@ public partial class MainWindow : Window
         var orig = sync.Calendars.FirstOrDefault(x => x.Url == c.Url);
         if (prefs.CalColors.ContainsKey(c.Url))
         {
-            var mi = Item("Originalfarbe", () => SetCalColor(c.Url, null));
+            var mi = Item(L.T("Originalfarbe"), () => SetCalColor(c.Url, null));
             if (orig != null) mi.Icon = new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Theme.Parse(orig.Color)) };
             menu.Items.Add(mi);
         }
-        if (prefs.CalNames.ContainsKey(c.Url) && orig != null) menu.Items.Add(Item($"Originalname „{orig.Name}“", () => SetCalName(c.Url, null)));
+        if (prefs.CalNames.ContainsKey(c.Url) && orig != null) menu.Items.Add(Item(L.T("Originalname „{0}“", orig.Name), () => SetCalName(c.Url, null)));
         if (c.Kind == "sub" && sync.Subscriptions.FirstOrDefault(x => SyncService.SubPrefix + x.Id == c.Url) is { } sub)
         {
             menu.Items.Add(new Separator());
-            menu.Items.Add(Item("Abo entfernen", () => RemoveSub(sub), true));
+            menu.Items.Add(Item(L.T("Abo entfernen"), () => RemoveSub(sub), true));
             row.ToolTip += "\n" + sub.Url;
         }
         row.ContextMenu = menu;
@@ -525,7 +571,7 @@ public partial class MainWindow : Window
 
     void Logout(Account a)
     {
-        if (MessageBox.Show(this, $"{a.Label} abmelden?\nDie Termine bleiben in iCloud, sie werden hier nur nicht mehr angezeigt.",
+        if (MessageBox.Show(this, L.T("{0} abmelden?\nDie Termine bleiben im Konto, sie werden hier nur nicht mehr angezeigt.", a.Label),
                 "Tagwerk", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         sync.RemoveAccount(a.Id);
         cache.Clear();
@@ -568,8 +614,8 @@ public partial class MainWindow : Window
     void NewEvent(DateTime start, DateTime end, bool allDay, EventFields? copy = null)
     {
         var cal = DefaultCalendar();
-        if (cal == null) { ShowToast("Zum Anlegen zuerst iCloud verbinden (Abos sind nur zum Ansehen)."); return; }
-        var f = copy ?? new EventFields { Start = start, End = end, AllDay = allDay };
+        if (cal == null) { ShowToast(L.T("Zum Anlegen zuerst iCloud oder Google verbinden (Abos sind nur zum Ansehen).")); return; }
+        var f = copy ?? new EventFields { Start = start, End = end, AllDay = allDay, Alarms = !allDay && prefs.DefaultAlarm is { } da ? [da] : [] };
         ShowPanel(null, f, cal);
     }
 
@@ -618,7 +664,7 @@ public partial class MainWindow : Window
             Render();
         }
         try { await op(); }
-        catch (Exception ex) { ShowToast(fail + ex.Message); }
+        catch (Exception ex) { ShowToast(L.Err(fail + ex.Message)); }
         Invalidate();
         App.DataChanged();
         await LoadRange(quiet: true);
@@ -629,6 +675,7 @@ public partial class MainWindow : Window
         var ev = Panel.Event;
         ClosePanel();
         prefs.DefaultCalendar = calUrl;
+        if (f.Attendees is { Count: > 0 } guests) prefs.Remember(guests);
         prefs.Save();
         if (ev == null)
         {
@@ -641,7 +688,7 @@ public partial class MainWindow : Window
         }
         // Serie: nur das Vorkommen sofort anzeigen, der Rest kommt mit dem Neuladen
         _ = Write(() => sync.UpdateAsync(ev, f, calUrl), "Nicht gespeichert: ",
-            e => e.Id == ev.Id ? e with { Title = f.Title, Start = f.Start, End = f.End, AllDay = f.AllDay, CalendarUrl = calUrl, Location = f.Location } : e);
+            e => e.Id == ev.Id ? e with { Title = f.Title, Start = f.Start, End = f.End, AllDay = f.AllDay, CalendarUrl = calUrl, Location = f.Location, Attendees = f.Attendees ?? e.Attendees } : e);
     }
 
     void MoveEvent(CalEvent ev, int days) => ChangeTimes(ev, ev.Start.AddDays(days), ev.End.AddDays(days));
@@ -658,7 +705,7 @@ public partial class MainWindow : Window
         Write(() => sync.DeleteAsync(ev), "Nicht gelöscht: ", e => e.Url == ev.Url ? null : e);
 
     bool ConfirmDelete(CalEvent ev) =>
-        MessageBox.Show(this, ev.Recurring ? $"Alle Termine der Serie „{ev.Title}“ löschen?" : $"„{ev.Title}“ löschen?",
+        MessageBox.Show(this, ev.Recurring ? L.T("Alle Termine der Serie „{0}“ löschen?", ev.Title) : L.T("„{0}“ löschen?", ev.Title),
             "Tagwerk", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
 
     static MenuItem Item(string text, Action act, bool danger = false)
@@ -679,12 +726,12 @@ public partial class MainWindow : Window
     void ShowEventMenu(CalEvent ev)
     {
         bool ro = sync.Calendars.FirstOrDefault(c => c.Url == ev.CalendarUrl)?.ReadOnly ?? true;
-        var items = new List<MenuItem> { Item("Öffnen", () => OpenEvent(ev)) };
+        var items = new List<MenuItem> { Item(L.T("Öffnen"), () => OpenEvent(ev)) };
         if (!ro)
         {
-            items.Add(Item("Duplizieren", () => NewEvent(ev.Start, ev.End, ev.AllDay,
-                ev.ToFields() with { Title = ev.Title + " (Kopie)", Repeat = Repeat.None, RepeatUntil = null })));
-            items.Add(Item(ev.Recurring ? "Serie löschen" : "Löschen", () =>
+            items.Add(Item(L.T("Duplizieren"), () => NewEvent(ev.Start, ev.End, ev.AllDay,
+                ev.ToFields() with { Title = ev.Title + L.T(" (Kopie)"), Repeat = Repeat.None, RepeatUntil = null, Attendees = [] })));
+            items.Add(Item(L.T(ev.Recurring ? "Serie löschen" : "Löschen"), () =>
             {
                 if (!ConfirmDelete(ev)) return;
                 if (Panel.Event?.Url == ev.Url) ClosePanel();
@@ -695,12 +742,12 @@ public partial class MainWindow : Window
     }
 
     void ShowDayMenu(DateTime day) => ShowMenu(
-        Item("Neuer Termin um 9:00", () => NewEvent(day.AddHours(9), day.AddHours(10), false)),
-        Item("Ganztägiger Termin", () => NewEvent(day, day.AddDays(1), true)));
+        Item(L.T("Neuer Termin um {0}", "9:00"), () => NewEvent(day.AddHours(9), day.AddHours(10), false)),
+        Item(L.T("Ganztägiger Termin"), () => NewEvent(day, day.AddDays(1), true)));
 
     void ShowTimeMenu(DateTime t) => ShowMenu(
-        Item($"Neuer Termin um {t:HH:mm}", () => NewEvent(t, t.AddHours(1), false)),
-        Item("Ganztägiger Termin", () => NewEvent(t.Date, t.Date.AddDays(1), true)));
+        Item(L.T("Neuer Termin um {0}", t.ToString("HH:mm")), () => NewEvent(t, t.AddHours(1), false)),
+        Item(L.T("Ganztägiger Termin"), () => NewEvent(t.Date, t.Date.AddDays(1), true)));
 
     // ---------- Suche ----------
 
@@ -766,8 +813,8 @@ public partial class MainWindow : Window
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.Children.Add(new Border { Background = color, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 3, 0, 3) });
             var when = new StackPanel { Margin = new Thickness(8, 4, 6, 4) };
-            when.Children.Add(new TextBlock { Text = ev.Start.ToString(ev.Start.Year == DateTime.Today.Year ? "ddd d. MMM" : "d. MMM yyyy", App.De), FontSize = 12, FontWeight = FontWeights.SemiBold });
-            var tm = new TextBlock { Text = ev.AllDay ? "ganztägig" : ev.Start.ToString("HH:mm"), FontSize = 11 };
+            when.Children.Add(new TextBlock { Text = ev.Start.ToString(L.F(ev.Start.Year == DateTime.Today.Year ? "ddd d. MMM" : "d. MMM yyyy"), L.Culture), FontSize = 12, FontWeight = FontWeights.SemiBold });
+            var tm = new TextBlock { Text = ev.AllDay ? L.T("ganztägig") : ev.Start.ToString("HH:mm"), FontSize = 11 };
             tm.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             when.Children.Add(tm);
             Grid.SetColumn(when, 1);
@@ -787,7 +834,7 @@ public partial class MainWindow : Window
         }
         if (hits.Count == 0 || searchLoading)
         {
-            var t = new TextBlock { Text = searchLoading ? "Suche im ganzen Jahr …" : "Keine Treffer (gesucht wird ein Jahr zurück und voraus).", FontSize = 12, Margin = new Thickness(8, 6, 8, 6), TextWrapping = TextWrapping.Wrap };
+            var t = new TextBlock { Text = L.T(searchLoading ? "Suche im ganzen Jahr …" : "Keine Treffer (gesucht wird ein Jahr zurück und voraus)."), FontSize = 12, Margin = new Thickness(8, 6, 8, 6), TextWrapping = TextWrapping.Wrap };
             t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             SearchList.Children.Add(t);
         }
@@ -813,7 +860,7 @@ public partial class MainWindow : Window
 
     void RemoveSub(Subscription sub)
     {
-        if (MessageBox.Show(this, $"Abo „{sub.Name}“ entfernen?", "Tagwerk", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, L.T("Abo „{0}“ entfernen?", sub.Name), "Tagwerk", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         sync.RemoveSubscription(sub.Id);
         App.DataChanged();
         hidden.Remove(SyncService.SubPrefix + sub.Id);
