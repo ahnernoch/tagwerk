@@ -93,3 +93,6 @@ Pushing a tag `v*` creates a release automatically (GitHub Actions builds the Wi
 
 Stack: React + TypeScript (Vite) for the UI, a small Express bridge for CalDAV/CardDAV (tsdav, ical.js),
 Electron for windows, widget, notifications and tray.
+
+## License
+[MIT](LICENSE) – free to use, change and share, also commercially.

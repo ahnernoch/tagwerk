@@ -2,6 +2,7 @@
   "name": "tagwerk",
   "private": true,
   "version": "1.6.6",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
