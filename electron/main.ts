@@ -355,6 +355,13 @@ ipcMain.handle('editor', (_e, open: boolean): boolean => {
 // ---------- Start ----------
 ipcMain.on('open-main', (_e, t?: number) => showMain(t))
 ipcMain.on('hide-widget', () => setWidget(false))
+// Sicherung der Oberflächen-Einstellungen (siehe preload.ts)
+ipcMain.on('ui-store-get', (e) => {
+  try { e.returnValue = JSON.parse(readFileSync(userFile('oberflaeche.json'), 'utf8')) } catch { e.returnValue = {} }
+})
+ipcMain.on('ui-store-set', (_e, j: string) => {
+  try { JSON.parse(j); writeFileSync(userFile('oberflaeche.json'), j) } catch { /* ungültig */ }
+})
 ipcMain.on('theme', (_e, t: 'system' | 'light' | 'dark') => {
   nativeTheme.themeSource = t
   prefs.theme = t

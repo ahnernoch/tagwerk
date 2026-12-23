@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.7
+### Fixed
+- **Settings are now also backed up in Tagwerk's program folder.** Calendar colors and names, theme, language and remembered invitees are restored automatically if the app's internal browser storage is ever empty, for example after an update.
+- Note for 1.6.6 users: the update to 1.6.6 reset these settings once (e.g. a dark theme became light, which also made the widget light). Set them again once – from now on they stay.
+
 ## 1.6.6
 **Tagwerk now speaks English.**
 
