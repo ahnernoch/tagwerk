@@ -70,11 +70,13 @@ function AddGoogle({ ic, done }: { ic: IC; done: () => void }) {
         <ol className="steps">
           <li><L href="https://console.cloud.google.com/projectcreate">Projekt anlegen</L> (Name z. B. „Tagwerk“)</li>
           <li><L href="https://console.cloud.google.com/apis/library/caldav.googleapis.com">CalDAV API aktivieren</L></li>
-          <li><L href="https://console.cloud.google.com/auth/branding">Branding</L>: App-Name, Nutzersupport-E-Mail und ganz unten
-            <b>Kontaktdaten des Entwicklers</b> ausfüllen → <b>Speichern</b></li>
-          <li><L href="https://console.cloud.google.com/auth/audience">Zielgruppe</L> → Testnutzer → <b>Add users</b> → deine Gmail-Adresse → Speichern
-            <div className="hint">„App veröffentlichen“ ist nicht nötig (verlangt eine eigene Website). Im Testmodus meldet Google alle 7 Tage ab –
-              Tagwerk sagt dann Bescheid, ein Klick auf „Mit Google neu anmelden“ genügt.</div></li>
+          <li><L href="https://console.cloud.google.com/auth/branding">Branding</L>: App-Name, Nutzersupport-E-Mail, dann
+            <div className="hint">Startseite: <code>https://ahnernoch.github.io/tagwerk/</code><br />
+              Datenschutzerklärung: <code>https://ahnernoch.github.io/tagwerk/datenschutz.html</code><br />
+              Autorisierte Domain: <code>ahnernoch.github.io</code></div>
+            ganz unten <b>Kontaktdaten des Entwicklers</b> → <b>Speichern</b></li>
+          <li><L href="https://console.cloud.google.com/auth/audience">Zielgruppe</L> → <b>App veröffentlichen</b> → Bestätigen
+            <div className="hint">Sonst meldet Google im Testmodus alle 7 Tage ab. Eine Prüfung durch Google ist nicht nötig.</div></li>
           <li><L href="https://console.cloud.google.com/auth/clients/create">Client erstellen</L>: Typ <b>Desktop-App</b> → <b>JSON herunterladen</b></li>
           <li>Die Datei hier auswählen:</li>
         </ol>

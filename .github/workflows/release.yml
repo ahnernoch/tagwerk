@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tests
+        run: |
+          node server/ical.test.ts
+          node server/birthdays.test.ts
+      - name: Bauen
+        run: |
+          npm run build
+          npm run build:electron
+          npx electron-builder --win portable --x64 --publish never
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: release/*.exe
+          body: |
+            **Download:** `Tagwerk-…-portable.exe` unten herunterladen und starten – keine Installation nötig.
+
+            Windows SmartScreen warnt beim ersten Start („Unbekannter Herausgeber“) → **Weitere Informationen → Trotzdem ausführen**.
+
+            Einrichtung von iCloud und Google: siehe [README](https://github.com/ahnernoch/tagwerk#installation).
