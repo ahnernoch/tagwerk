@@ -23,6 +23,8 @@ public sealed class MonthView : UserControl
     public event Action<CalEvent, int>? Move;
     public event Action<CalEvent>? ContextEvent;
     public event Action<DateTime>? ContextDay;
+    /// <summary>Klick auf die Tageszahl (→ Tagesansicht).</summary>
+    public event Action<DateTime>? DayClick;
 
     /// <summary>Gerade im Panel geöffneter Termin (wird hervorgehoben).</summary>
     public string? SelectedId { get; set; }
@@ -198,6 +200,10 @@ public sealed class MonthView : UserControl
                 if (day == today) { pill.Background = B(Color.FromRgb(0xe5, 0x48, 0x4d)); num.Foreground = Brushes.White; }
                 else if (day.Month != cursor.Month) num.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                 cell.Child = pill;
+                pill.Cursor = Cursors.Hand;
+                pill.ToolTip = "Tagesansicht";
+                if (pill.Background == null) pill.Background = Brushes.Transparent;
+                pill.MouseLeftButtonUp += (_, a) => { DayClick?.Invoke(day); a.Handled = true; };
                 cell.MouseLeftButtonDown += (_, a) => { if (a.ClickCount == 2) { NewOn?.Invoke(day); a.Handled = true; } };
                 cell.MouseRightButtonUp += (_, a) => { ContextDay?.Invoke(day); a.Handled = true; };
                 Grid.SetColumn(cell, i);

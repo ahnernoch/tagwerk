@@ -9,6 +9,8 @@ using Tagwerk.Core;
 
 namespace Tagwerk;
 
+public enum ViewKind { Day, ThreeDay, Week, Month }
+
 public partial class MainWindow : Window
 {
     const double PanelWidth = 380;
@@ -20,7 +22,11 @@ public partial class MainWindow : Window
     readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(7) };
     double? panelShiftLeft; // um so viel wurde das Fenster für die Termin-Spalte nach links geschoben
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMinutes(5) };
-    DateTime cursor = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    DateTime cursor = DateTime.Today; // ausgewählter Tag (Monatsansicht: sein Monat)
+    ViewKind view;
+    readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    List<CalEvent>? searchPool; // Termine ±1 Jahr für die Suche, wird bei Änderungen verworfen
+    bool searchLoading;
     int version; // verwirft Antworten auf veraltete Anfragen
     bool syncing;
 
@@ -30,7 +36,18 @@ public partial class MainWindow : Window
         hidden = [.. prefs.Hidden];
         RestorePlacement();
         Theme.DarkTitleBar(this);
-        Month.Step += d => Go(cursor.AddMonths(d));
+        view = Enum.TryParse<ViewKind>(prefs.View, out var v) ? v : ViewKind.Week;
+        Month.Step += d => Go(MonthOf(cursor).AddMonths(d));
+        Month.DayClick += day => { cursor = day; SetView(ViewKind.Day); };
+        Week.Open += ev => OpenEvent(ev);
+        Week.Change += ChangeTimes;
+        Week.Create += (st, en) => NewEvent(st, en, false);
+        Week.CreateAllDay += day => NewEvent(day, day.AddDays(1), true);
+        Week.ContextEvent += ShowEventMenu;
+        Week.ContextTime += ShowTimeMenu;
+        Week.ContextDay += ShowDayMenu;
+        Week.DayClick += day => { cursor = day; SetView(ViewKind.Day); };
+        searchTimer.Tick += (_, _) => { searchTimer.Stop(); _ = RunSearch(); };
         Month.Open += ev => OpenEvent(ev);
         Month.NewOn += day => NewEvent(day.AddHours(9), day.AddHours(10), false);
         Month.Move += (ev, days) => MoveEvent(ev, days);
@@ -65,25 +82,83 @@ public partial class MainWindow : Window
     }
 
     // ---------- Navigation ----------
-    void Go(DateTime month)
+    static DateTime MonthOf(DateTime d) => new(d.Year, d.Month, 1);
+
+    void Go(DateTime day)
     {
-        cursor = new DateTime(month.Year, month.Month, 1);
+        cursor = day.Date;
         _ = LoadRange();
     }
+
+    void Step(int dir) => Go(view switch
+    {
+        ViewKind.Month => MonthOf(cursor).AddMonths(dir),
+        ViewKind.Week => cursor.AddDays(7 * dir),
+        ViewKind.ThreeDay => cursor.AddDays(3 * dir),
+        _ => cursor.AddDays(dir),
+    });
+
+    void SetView(ViewKind v)
+    {
+        view = v;
+        prefs.View = v.ToString();
+        prefs.Save();
+        _ = LoadRange();
+    }
+
+    void OnView(object s, RoutedEventArgs e) => SetView(Enum.Parse<ViewKind>((string)((Button)s).Tag));
+
+    /// <summary>Die angezeigten Tage.</summary>
+    DateTime[] Days() => view switch
+    {
+        ViewKind.Month => Dates.MonthGrid(cursor),
+        ViewKind.Week => Enumerable.Range(0, 7).Select(i => Dates.StartOfWeek(cursor).AddDays(i)).ToArray(),
+        ViewKind.ThreeDay => [cursor, cursor.AddDays(1), cursor.AddDays(2)],
+        _ => [cursor],
+    };
+
+    /// <summary>Monate, deren Raster (Cache-Einheit) die angezeigten Tage abdecken.</summary>
+    List<DateTime> MonthsShown()
+    {
+        if (view == ViewKind.Month) return [MonthOf(cursor)];
+        var d = Days();
+        return new[] { MonthOf(d[0]), MonthOf(d[^1]) }.Distinct().ToList();
+    }
+
+    List<CalEvent> EventsShown() => MonthsShown()
+        .SelectMany(m => cache.TryGetValue(RangeOf(m).from, out var l) ? l : [])
+        .DistinctBy(e => e.Id).ToList();
+
+    string ViewTitle()
+    {
+        if (view == ViewKind.Month) return cursor.ToString("MMMM yyyy", App.De);
+        if (view == ViewKind.Day) return cursor.ToString("dddd, d. MMMM yyyy", App.De);
+        var d = Days();
+        if (d[0].Month == d[^1].Month) return d[0].ToString("MMMM yyyy", App.De);
+        return d[0].Year == d[^1].Year
+            ? $"{d[0].ToString("MMM", App.De)} – {d[^1].ToString("MMM yyyy", App.De)}"
+            : $"{d[0].ToString("MMM yyyy", App.De)} – {d[^1].ToString("MMM yyyy", App.De)}";
+    }
+
     void OnToday(object s, RoutedEventArgs e) => Go(DateTime.Today);
-    void OnPrev(object s, RoutedEventArgs e) => Go(cursor.AddMonths(-1));
-    void OnNext(object s, RoutedEventArgs e) => Go(cursor.AddMonths(1));
+    void OnPrev(object s, RoutedEventArgs e) => Step(-1);
+    void OnNext(object s, RoutedEventArgs e) => Step(1);
     async void OnRefresh(object s, RoutedEventArgs e) => await RefreshAll();
 
     void OnKey(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { OnNew(this, e); e.Handled = true; return; }
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; return; }
         if (e.OriginalSource is TextBox or PasswordBox or ComboBox or ComboBoxItem || Panel.IsKeyboardFocusWithin) return;
         switch (e.Key)
         {
-            case Key.Left or Key.PageUp: Go(cursor.AddMonths(-1)); break;
-            case Key.Right or Key.PageDown: Go(cursor.AddMonths(1)); break;
+            case Key.Left or Key.PageUp: Step(-1); break;
+            case Key.Right or Key.PageDown: Step(1); break;
             case Key.T or Key.Home: Go(DateTime.Today); break;
+            case Key.D: SetView(ViewKind.Day); break;
+            case Key.D3 or Key.NumPad3: SetView(ViewKind.ThreeDay); break;
+            case Key.W: SetView(ViewKind.Week); break;
+            case Key.M: SetView(ViewKind.Month); break;
             case Key.F5: _ = RefreshAll(); break;
             default: return;
         }
@@ -114,17 +189,21 @@ public partial class MainWindow : Window
     async Task LoadRange(bool quiet = false)
     {
         var my = ++version;
-        var month = cursor;
-        var (from, to) = RangeOf(month);
+        var months = MonthsShown();
         Render();
         if (!sync.HasSources) return;
-        if (!cache.ContainsKey(from) || stale.Contains(from))
+        var need = months.Where(m => { var f = RangeOf(m).from; return !cache.ContainsKey(f) || stale.Contains(f); }).ToList();
+        if (need.Count > 0)
         {
             if (!quiet) Badge("syncing", "Abgleich …");
             try
             {
-                cache[from] = await sync.LoadEventsAsync(from, to);
-                stale.Remove(from);
+                foreach (var m in need)
+                {
+                    var (from, to) = RangeOf(m);
+                    cache[from] = await sync.LoadEventsAsync(from, to);
+                    stale.Remove(from);
+                }
                 Badge("ok", "aktuell");
             }
             catch (Exception)
@@ -135,8 +214,8 @@ public partial class MainWindow : Window
             if (my != version) return; // inzwischen weitergeblättert
             Render();
         }
-        _ = Prefetch(month.AddMonths(1));
-        _ = Prefetch(month.AddMonths(-1));
+        _ = Prefetch(months[^1].AddMonths(1));
+        _ = Prefetch(months[0].AddMonths(-1));
     }
 
     async Task Prefetch(DateTime month)
@@ -147,13 +226,87 @@ public partial class MainWindow : Window
         catch { /* beim Anzeigen erneut versuchen */ }
     }
 
+    /// <summary>Kalender mit eigenen Namen/Farben aus den Einstellungen.</summary>
+    List<CalendarInfo> Cals => sync.Calendars.Select(c => c with
+    {
+        Name = prefs.CalNames.GetValueOrDefault(c.Url, c.Name),
+        Color = prefs.CalColors.GetValueOrDefault(c.Url, c.Color),
+    }).ToList();
+
     void Render()
     {
-        MonthTitle.Text = cursor.ToString("MMMM yyyy", App.De);
-        var (from, _) = RangeOf(cursor);
-        Month.SelectedId = Panel.Visibility == Visibility.Visible ? Panel.Event?.Id : null;
-        Month.Show(cursor, cache.TryGetValue(from, out var l) ? l : [], sync.Calendars, hidden);
+        MonthTitle.Text = ViewTitle();
+        var sel = Panel.Visibility == Visibility.Visible ? Panel.Event?.Id : null;
+        bool month = view == ViewKind.Month;
+        Month.Visibility = month ? Visibility.Visible : Visibility.Collapsed;
+        Week.Visibility = month ? Visibility.Collapsed : Visibility.Visible;
+        if (month)
+        {
+            Month.SelectedId = sel;
+            Month.Show(MonthOf(cursor), EventsShown(), Cals, hidden);
+        }
+        else
+        {
+            Week.SelectedId = sel;
+            Week.Show(Days(), EventsShown(), Cals, hidden);
+        }
         Welcome.Visibility = sync.HasSources ? Visibility.Collapsed : Visibility.Visible;
+        string unit = view switch { ViewKind.Month => "Monat", ViewKind.Week => "Woche", ViewKind.Day => "Tag", _ => "3 Tage" };
+        PrevBtn.ToolTip = (view == ViewKind.Week ? "Vorige " : view == ViewKind.ThreeDay ? "" : "Voriger ") + unit + (view == ViewKind.ThreeDay ? " zurück" : "");
+        NextBtn.ToolTip = (view == ViewKind.Week ? "Nächste " : view == ViewKind.ThreeDay ? "" : "Nächster ") + unit + (view == ViewKind.ThreeDay ? " vor" : "");
+        foreach (var b in new[] { VDay, V3, VWeek, VMonth })
+        {
+            bool on = (string)b.Tag == view.ToString();
+            if (on) { b.SetResourceReference(BackgroundProperty, "Panel"); b.SetResourceReference(ForegroundProperty, "Text"); }
+            else { b.Background = Brushes.Transparent; b.SetResourceReference(ForegroundProperty, "Muted"); }
+            b.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        RenderMini();
+    }
+
+    // ---------- Mini-Monat ----------
+    void RenderMini()
+    {
+        Mini.Children.Clear();
+        var month = MonthOf(cursor);
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        Button Nav(string t, int d)
+        {
+            var b = new Button { Content = t, Style = (Style)FindResource("Ghost"), Padding = new Thickness(7, 0, 7, 1), FontSize = 14 };
+            b.Click += (_, _) => Go(month.AddMonths(d));
+            return b;
+        }
+        var next = Nav("›", 1);
+        DockPanel.SetDock(next, Dock.Right);
+        head.Children.Add(next);
+        var prev = Nav("‹", -1);
+        DockPanel.SetDock(prev, Dock.Right);
+        head.Children.Add(prev);
+        head.Children.Add(new TextBlock { Text = month.ToString("MMMM yyyy", App.De), FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+        Mini.Children.Add(head);
+
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7 };
+        for (int i = 0; i < 7; i++)
+        {
+            var t = new TextBlock { Text = App.De.DateTimeFormat.AbbreviatedDayNames[(i + 1) % 7][..2], FontSize = 10, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
+            t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            grid.Children.Add(t);
+        }
+        var shown = view == ViewKind.Month ? [] : Days().ToHashSet();
+        foreach (var day in Dates.MonthGrid(month))
+        {
+            var num = new TextBlock { Text = day.Day.ToString(), FontSize = 11, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var cell = new Border { Child = num, Height = 24, Width = 24, CornerRadius = new CornerRadius(12), Cursor = Cursors.Hand, Background = Brushes.Transparent, Margin = new Thickness(0, 1, 0, 1) };
+            if (day == DateTime.Today) { cell.Background = new SolidColorBrush(Color.FromRgb(0xe5, 0x48, 0x4d)); num.Foreground = Brushes.White; num.FontWeight = FontWeights.SemiBold; }
+            else
+            {
+                if (shown.Contains(day)) cell.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
+                if (day.Month != month.Month) num.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            }
+            cell.MouseLeftButtonUp += (_, _) => Go(day);
+            grid.Children.Add(cell);
+        }
+        Mini.Children.Add(grid);
     }
 
     void Badge(string kind, string text)
@@ -189,7 +342,7 @@ public partial class MainWindow : Window
     void UpdateSidebar()
     {
         CalList.Children.Clear();
-        foreach (var group in sync.Calendars.GroupBy(c => c.AccountLabel))
+        foreach (var group in Cals.GroupBy(c => c.AccountLabel))
         {
             if (sync.Accounts.Count > 1)
             {
@@ -199,6 +352,7 @@ public partial class MainWindow : Window
             }
             foreach (var c in group) CalList.Children.Add(CalRow(c));
         }
+        ShowAllBtn.Visibility = sync.Calendars.Any(c => hidden.Contains(c.Url)) ? Visibility.Visible : Visibility.Collapsed;
         if (sync.Calendars.Count == 0)
         {
             var t = new TextBlock { Text = !sync.HasSources ? "Noch kein Konto verbunden." : "Keine Kalender geladen.", FontSize = 12, TextWrapping = TextWrapping.Wrap };
@@ -238,22 +392,113 @@ public partial class MainWindow : Window
         var row = new DockPanel { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 3, 0, 3), ToolTip = on ? "Ausblenden" : "Einblenden" };
         row.Children.Add(dot);
         row.Children.Add(name);
+        row.ToolTip = (on ? "Ausblenden" : "Einblenden") + "\nDoppelklick: nur diesen anzeigen\nRechtsklick: Farbe, Name …";
+
+        var menu = new ContextMenu();
+        menu.Items.Add(Item("Nur diesen anzeigen", () => OnlyCalendar(c.Url)));
+        if (hidden.Count > 0) menu.Items.Add(Item("Alle anzeigen", () => OnShowAll(this, new RoutedEventArgs())));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Umbenennen …", () => StartRename(row, name, c)));
+        var colors = new MenuItem { Header = "Farbe" };
+        foreach (var (hex, label) in Palette)
+        {
+            var mi = Item(label, () => SetCalColor(c.Url, hex));
+            mi.Icon = new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Theme.Parse(hex)) };
+            if (string.Equals(hex, c.Color, StringComparison.OrdinalIgnoreCase)) mi.FontWeight = FontWeights.SemiBold;
+            colors.Items.Add(mi);
+        }
+        menu.Items.Add(colors);
+        var orig = sync.Calendars.FirstOrDefault(x => x.Url == c.Url);
+        if (prefs.CalColors.ContainsKey(c.Url))
+        {
+            var mi = Item("Originalfarbe", () => SetCalColor(c.Url, null));
+            if (orig != null) mi.Icon = new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Theme.Parse(orig.Color)) };
+            menu.Items.Add(mi);
+        }
+        if (prefs.CalNames.ContainsKey(c.Url) && orig != null) menu.Items.Add(Item($"Originalname „{orig.Name}“", () => SetCalName(c.Url, null)));
         if (c.Kind == "sub" && sync.Subscriptions.FirstOrDefault(x => SyncService.SubPrefix + x.Id == c.Url) is { } sub)
         {
-            var menu = new ContextMenu();
-            menu.Items.Add(Item("Abo entfernen", () => RemoveSub(sub)));
-            row.ContextMenu = menu;
-            row.ToolTip = (on ? "Ausblenden" : "Einblenden") + "\n" + sub.Url + "\nRechtsklick: Abo entfernen";
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Abo entfernen", () => RemoveSub(sub), true));
+            row.ToolTip += "\n" + sub.Url;
         }
-        row.MouseLeftButtonUp += (_, _) =>
+        row.ContextMenu = menu;
+
+        row.MouseLeftButtonDown += (_, a) =>
         {
-            if (!hidden.Remove(c.Url)) hidden.Add(c.Url);
-            prefs.Hidden = [.. hidden];
-            prefs.Save();
-            UpdateSidebar();
-            Render();
+            if (a.OriginalSource is TextBox) return;
+            if (a.ClickCount == 2) OnlyCalendar(c.Url);
+            else if (!hidden.Remove(c.Url)) hidden.Add(c.Url);
+            SaveHidden();
         };
         return row;
+    }
+
+    static readonly (string hex, string label)[] Palette =
+    [
+        ("#e5484d", "Rot"), ("#f76b15", "Orange"), ("#ffb224", "Gelb"), ("#30a46c", "Grün"), ("#12a594", "Türkis"),
+        ("#0090ff", "Blau"), ("#3d5afe", "Indigo"), ("#8e4ec6", "Lila"), ("#d6409f", "Pink"), ("#a18072", "Braun"), ("#8b8d98", "Grau"),
+    ];
+
+    void SaveHidden()
+    {
+        prefs.Hidden = [.. hidden];
+        prefs.Save();
+        UpdateSidebar();
+        Render();
+    }
+
+    void OnlyCalendar(string url)
+    {
+        hidden.Clear();
+        foreach (var c in sync.Calendars) if (c.Url != url) hidden.Add(c.Url);
+    }
+
+    void OnShowAll(object s, RoutedEventArgs e)
+    {
+        hidden.Clear();
+        SaveHidden();
+    }
+
+    void SetCalColor(string url, string? hex)
+    {
+        if (hex == null) prefs.CalColors.Remove(url); else prefs.CalColors[url] = hex;
+        prefs.Save();
+        UpdateSidebar();
+        Render();
+    }
+
+    void SetCalName(string url, string? name)
+    {
+        if (name == null) prefs.CalNames.Remove(url); else prefs.CalNames[url] = name;
+        prefs.Save();
+        UpdateSidebar();
+        Render();
+    }
+
+    /// <summary>Name in der Zeile direkt bearbeiten (Enter = übernehmen, Esc = abbrechen, leer = Originalname).</summary>
+    void StartRename(DockPanel row, TextBlock name, CalendarInfo c)
+    {
+        var box = new TextBox { Text = c.Name, FontSize = 13, Padding = new Thickness(3, 1, 3, 1) };
+        row.Children.Remove(name);
+        row.Children.Add(box);
+        bool done = false;
+        void Finish(bool keep)
+        {
+            if (done) return;
+            done = true;
+            var orig = sync.Calendars.FirstOrDefault(x => x.Url == c.Url)?.Name ?? c.Name;
+            var n = box.Text.Trim();
+            if (!keep) { UpdateSidebar(); return; }
+            SetCalName(c.Url, n.Length == 0 || n == orig ? null : n);
+        }
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { Finish(true); e.Handled = true; }
+            else if (e.Key == Key.Escape) { Finish(false); e.Handled = true; }
+        };
+        box.LostKeyboardFocus += (_, _) => Finish(true);
+        Dispatcher.BeginInvoke(() => { box.Focus(); box.SelectAll(); }, DispatcherPriority.ContextIdle);
     }
 
     // ---------- Konten ----------
@@ -277,7 +522,7 @@ public partial class MainWindow : Window
 
     // ---------- Termine bearbeiten ----------
 
-    void Invalidate() { foreach (var k in cache.Keys) stale.Add(k); }
+    void Invalidate() { foreach (var k in cache.Keys) stale.Add(k); searchPool = null; }
 
     List<CalendarInfo> Writable => sync.Calendars.Where(c => !c.ReadOnly).ToList();
 
@@ -297,9 +542,10 @@ public partial class MainWindow : Window
 
     void OnNew(object s, RoutedEventArgs e)
     {
-        // nächste halbe Stunde (im angezeigten Monat sonst 9:00 am Ersten)
-        var inMonth = DateTime.Today.Year == cursor.Year && DateTime.Today.Month == cursor.Month;
-        var b = inMonth ? DateTime.Now.AddMinutes(30) : cursor.AddHours(9);
+        // nächste halbe Stunde, wenn heute zu sehen ist, sonst 9:00 am ersten angezeigten Tag (Monat: am Ersten)
+        var first = view == ViewKind.Month ? MonthOf(cursor) : Days()[0];
+        var todayShown = view == ViewKind.Month ? MonthOf(DateTime.Today) == MonthOf(cursor) : Days().Contains(DateTime.Today);
+        var b = todayShown ? DateTime.Now.AddMinutes(30) : first.AddHours(9);
         var st = b.Date.AddMinutes(Math.Ceiling(b.TimeOfDay.TotalMinutes / 30) * 30);
         NewEvent(st, st.AddHours(1), false);
     }
@@ -331,7 +577,7 @@ public partial class MainWindow : Window
             PanelCol.Width = new GridLength(PanelWidth);
             Panel.Visibility = Visibility.Visible;
         }
-        Panel.Open(ev, f, calUrl, sync.Calendars);
+        Panel.Open(ev, f, calUrl, Cals);
         Render();
     }
 
@@ -347,7 +593,7 @@ public partial class MainWindow : Window
         }
         panelShiftLeft = null;
         Render();
-        Month.Focus();
+        if (view == ViewKind.Month) Month.Focus(); else Week.Focus();
     }
 
     /// <summary>Änderung schreiben: sofort anzeigen (optimistisch), dann zum Server, danach neu laden.</summary>
@@ -374,8 +620,9 @@ public partial class MainWindow : Window
         if (ev == null)
         {
             var tmp = new CalEvent { Id = "neu:" + Guid.NewGuid(), Url = "", CalendarUrl = calUrl, Title = f.Title, Start = f.Start, End = f.End, AllDay = f.AllDay };
-            var (from, _) = RangeOf(cursor);
-            if (cache.TryGetValue(from, out var l)) { cache[from] = [.. l, tmp]; Render(); }
+            foreach (var m in MonthsShown())
+                if (cache.TryGetValue(RangeOf(m).from, out var l)) cache[RangeOf(m).from] = [.. l, tmp];
+            Render();
             _ = Write(() => sync.CreateAsync(calUrl, f), "Nicht gespeichert: ");
             return;
         }
@@ -384,10 +631,12 @@ public partial class MainWindow : Window
             e => e.Id == ev.Id ? e with { Title = f.Title, Start = f.Start, End = f.End, AllDay = f.AllDay, CalendarUrl = calUrl, Location = f.Location } : e);
     }
 
-    void MoveEvent(CalEvent ev, int days)
+    void MoveEvent(CalEvent ev, int days) => ChangeTimes(ev, ev.Start.AddDays(days), ev.End.AddDays(days));
+
+    void ChangeTimes(CalEvent ev, DateTime start, DateTime end)
     {
         if (ev.Recurring) return;
-        var f = ev.ToFields() with { Start = ev.Start.AddDays(days), End = ev.End.AddDays(days) };
+        var f = ev.ToFields() with { Start = start, End = end };
         _ = Write(() => sync.UpdateAsync(ev, f), "Nicht verschoben: ",
             e => e.Url == ev.Url ? e with { Start = f.Start, End = f.End } : e);
     }
@@ -435,6 +684,109 @@ public partial class MainWindow : Window
     void ShowDayMenu(DateTime day) => ShowMenu(
         Item("Neuer Termin um 9:00", () => NewEvent(day.AddHours(9), day.AddHours(10), false)),
         Item("Ganztägiger Termin", () => NewEvent(day, day.AddDays(1), true)));
+
+    void ShowTimeMenu(DateTime t) => ShowMenu(
+        Item($"Neuer Termin um {t:HH:mm}", () => NewEvent(t, t.AddHours(1), false)),
+        Item("Ganztägiger Termin", () => NewEvent(t.Date, t.Date.AddDays(1), true)));
+
+    // ---------- Suche ----------
+
+    void OnSearchChanged(object s, TextChangedEventArgs e)
+    {
+        SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        searchTimer.Stop();
+        if (SearchBox.Text.Trim().Length < 2) { SearchPopup.IsOpen = false; return; }
+        searchTimer.Start();
+    }
+
+    void OnSearchKey(object s, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            SearchBox.Text = "";
+            SearchPopup.IsOpen = false;
+            if (view == ViewKind.Month) Month.Focus(); else Week.Focus();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter)
+        {
+            searchTimer.Stop();
+            var hits = SearchHits(SearchBox.Text.Trim());
+            if (hits.Count > 0) GoToHit(hits[0]); else _ = RunSearch();
+            e.Handled = true;
+        }
+    }
+
+    List<CalEvent> SearchHits(string q)
+    {
+        var visible = Cals.Where(c => !hidden.Contains(c.Url)).Select(c => c.Url).ToHashSet();
+        var pool = (searchPool ?? []).Concat(cache.Values.SelectMany(x => x)).Where(e => visible.Contains(e.CalendarUrl));
+        return Search.Find(pool, q, DateTime.Now, 100);
+    }
+
+    async Task RunSearch()
+    {
+        var q = SearchBox.Text.Trim();
+        if (q.Length < 2) return;
+        ShowResults(q);
+        if (searchPool != null || searchLoading || !sync.HasSources) return;
+        searchLoading = true;
+        ShowResults(q);
+        try { searchPool = await sync.LoadEventsAsync(DateTime.Today.AddYears(-1), DateTime.Today.AddYears(1)); }
+        catch { /* dann nur, was schon geladen ist */ }
+        finally { searchLoading = false; }
+        var now = SearchBox.Text.Trim();
+        if (now.Length >= 2) ShowResults(now);
+    }
+
+    void ShowResults(string q)
+    {
+        SearchList.Children.Clear();
+        var cals = Cals.ToDictionary(c => c.Url);
+        var hits = SearchHits(q);
+        foreach (var ev in hits)
+        {
+            var color = new SolidColorBrush(Theme.Parse(cals.TryGetValue(ev.CalendarUrl, out var c) ? c.Color : "#a259d9"));
+            var row = new Grid { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 1, 0, 1) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.Children.Add(new Border { Background = color, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 3, 0, 3) });
+            var when = new StackPanel { Margin = new Thickness(8, 4, 6, 4) };
+            when.Children.Add(new TextBlock { Text = ev.Start.ToString(ev.Start.Year == DateTime.Today.Year ? "ddd d. MMM" : "d. MMM yyyy", App.De), FontSize = 12, FontWeight = FontWeights.SemiBold });
+            var tm = new TextBlock { Text = ev.AllDay ? "ganztägig" : ev.Start.ToString("HH:mm"), FontSize = 11 };
+            tm.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            when.Children.Add(tm);
+            Grid.SetColumn(when, 1);
+            row.Children.Add(when);
+            var what = new StackPanel { Margin = new Thickness(0, 4, 6, 4) };
+            what.Children.Add(new TextBlock { Text = ev.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+            var sub = new TextBlock { Text = string.Join(" · ", new[] { ev.Location, c?.Name }.Where(x => !string.IsNullOrEmpty(x))), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+            sub.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            what.Children.Add(sub);
+            if (ev.End <= DateTime.Now) row.Opacity = 0.6;
+            Grid.SetColumn(what, 2);
+            row.Children.Add(what);
+            row.MouseEnter += (_, _) => row.SetResourceReference(BackgroundProperty, "Line2");
+            row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
+            row.MouseLeftButtonUp += (_, _) => GoToHit(ev);
+            SearchList.Children.Add(row);
+        }
+        if (hits.Count == 0 || searchLoading)
+        {
+            var t = new TextBlock { Text = searchLoading ? "Suche im ganzen Jahr …" : "Keine Treffer (gesucht wird ein Jahr zurück und voraus).", FontSize = 12, Margin = new Thickness(8, 6, 8, 6), TextWrapping = TextWrapping.Wrap };
+            t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            SearchList.Children.Add(t);
+        }
+        SearchPopup.IsOpen = true;
+    }
+
+    void GoToHit(CalEvent ev)
+    {
+        SearchPopup.IsOpen = false;
+        Go(ev.Start.Date);
+        OpenEvent(ev);
+    }
 
     // ---------- Abos ----------
 

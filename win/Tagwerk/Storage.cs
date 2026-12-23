@@ -49,6 +49,11 @@ public sealed class UiPrefs
     public bool Maximized { get; set; }
     /// <summary>Zuletzt benutzter Kalender für neue Termine.</summary>
     public string? DefaultCalendar { get; set; }
+    /// <summary>Ansicht: Day, ThreeDay, Week, Month.</summary>
+    public string View { get; set; } = "Week";
+    /// <summary>Eigene Namen/Farben je Kalender-URL (nur in Tagwerk, ändert nichts in iCloud).</summary>
+    public Dictionary<string, string> CalNames { get; set; } = new();
+    public Dictionary<string, string> CalColors { get; set; } = new();
 
     static string PathOf => Paths.File("oberflaeche.json");
 

@@ -48,4 +48,12 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   Abos (`abos.json`, 15-min-Cache, Rechtsklick in der Seitenleiste = entfernen), Geburtstage aus iCloud-Kontakten (CardDAV, 6 h Cache). 28 Tests.
   Offen/Feinschliff: Kalender-Popup des Datumsfelds ist noch hell (Dunkelmodus), Teilnehmer nur Anzeige der Anzahl (Phase 5).
   - [ ] Auf dem PC testen
-- [ ] Phase 3
+- [x] Phase 3 (2026-12-23, noch nicht auf dem PC getestet): Ansichten Tag / 3 Tage / Woche / Monat (Umschalter oben, Tasten D/3/W/M, gemerkt),
+  `WeekView`: Zeitraster 48 px/h, Ganztägig-Zeile mit Spuren, Überlappungen nebeneinander (`DayLayout`), Jetzt-Linie, Arbeitszeit 8–18 grau,
+  Aufziehen/Klick = neuer Termin, Ziehen verschiebt, unterer Rand ändert die Länge (15-min-Raster, Vorschau, Esc bricht ab), Rechtsklick-Menüs,
+  Klick auf Tagesname/Tageszahl im Monat = Tagesansicht. Cache bleibt pro Monatsraster (Woche über Monatsgrenze lädt beide).
+  Suche oben (Strg+F): Titel/Ort/Notizen, Akzente egal, lädt einmal ±1 Jahr nach, kommende Treffer zuerst, Klick/Enter springt hin und öffnet.
+  Seitenleiste: Mini-Monat, Rechtsklick auf Kalender = Nur diesen / Alle anzeigen / Umbenennen (direkt in der Zeile) / Farbe (11 Farben) / Original,
+  Doppelklick = nur diesen; eigene Namen/Farben in `oberflaeche.json` (nur in Tagwerk). 33 Tests.
+  - [ ] Auf dem PC testen (zusammen mit Phase 2)
+- [ ] Phase 4
