@@ -27,13 +27,10 @@ jobs:
           npm run build
           npm run build:electron
           npx electron-builder --win portable --x64 --publish never
+      - name: Release-Notes
+        run: node scripts/notes.cjs ${{ github.ref_name }} > notes.md
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: release/*.exe
-          body: |
-            **Download:** get `Tagwerk-…-portable.exe` below and run it – no installation needed.
-
-            Windows SmartScreen warns on first start („Unknown publisher“) → **More info → Run anyway**.
-
-            Setting up iCloud and Google: see the [README](https://github.com/ahnernoch/tagwerk#installation).
+          body_path: notes.md

@@ -1,0 +1,25 @@
+name: Release notes
+
+# Ändert sich CHANGELOG.md, werden die Texte aller vorhandenen Releases daraus erneuert
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md, scripts/notes.cjs]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Releases aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            node scripts/notes.cjs "$tag" > notes.md
+            gh release edit "$tag" --notes-file notes.md
+          done
