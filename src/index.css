@@ -427,3 +427,5 @@ html, body { overflow: hidden; }
 .cal-set .swatches { gap: 4px; }
 .cal-set .sw { width: 16px; height: 16px; }
 .cal-set > .cal-set-name { flex: 1 1 0 !important; min-width: 0 !important; display: flex; } .cal-set-name .cal-rename { flex: 1 1 0 !important; }
+.set-version { margin-top: auto; padding: 8px 10px; font-size: 11px; color: var(--muted); text-decoration: none; }
+.set-version:hover { color: var(--accent); }

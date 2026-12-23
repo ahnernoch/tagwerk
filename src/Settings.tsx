@@ -239,6 +239,8 @@ export default function Settings({ state, setState, ic, initialTab, onClose, onT
           {([['konten', '👤 Konten'], ['kalender', '🎨 Kalender'], ['allgemein', '⚙ Allgemein']] as [Tab, string][]).map(([t, l]) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setAdding('') }}>{l}</button>
           ))}
+          <a className="set-version" href="https://github.com/ahnernoch/tagwerk/releases" target="_blank" rel="noreferrer"
+            title="Versionen auf GitHub">Tagwerk {__APP_VERSION__}</a>
         </nav>
         <div className="set-body">
           <button className="set-close link" onClick={onClose} title="Schließen">✕</button>
