@@ -1,0 +1,35 @@
+# Tagwerk nativ (C# / WPF) – Plan
+
+Ziel: Tagwerk ohne Electron/Browser. Ziel-RAM ~20–40 MB, Download wenige MB.
+Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis die native Version gleichwertig ist.
+
+## Entscheidungen
+- **C# / WPF, .NET 10** (LTS). Gebaut wird auf dem Homeserver (`~/.dotnet/dotnet build -p:EnableWindowsTargeting=true`) und in GitHub Actions (windows-latest) für das Release.
+- **Framework-abhängig, Single-File-exe** (~2–5 MB). Braucht die „.NET 10 Desktop Runtime“; fehlt sie, bietet Windows den Download an. (Alternative später: zusätzlich self-contained-Download, ~70 MB.)
+- **Ical.Net** (NuGet) für iCal-Parsen, Serien (RRULE) und Zeitzonen. CalDAV/CardDAV per eigenem kleinem HttpClient (PROPFIND/REPORT/PUT/DELETE) statt tsdav.
+- Zugangsdaten mit **DPAPI** (`ProtectedData`, CurrentUser) in `%APPDATA%\Tagwerk-nativ\konten.bin`. Die Electron-`konten.bin` ist nicht übernehmbar (anderes Schlüsselverfahren) → iCloud/Google einmal neu anmelden.
+- Übernahme aus Electron (`%APPDATA%\Tagwerk\prefs.json`, `oberflaeche.json`): Abos, Widget-Position, Erinnerung, Theme, Sprache, Kalenderfarben/-namen, ausgeblendete Kalender.
+- Testen der Oberfläche nur auf dem Windows-PC des Nutzers (Screenshots). Logik (iCal, Serien, Spuren) mit xUnit-Tests, laufen auch auf Linux.
+
+## Funktionsumfang der Electron-Version (Vorlage)
+- Konten: iCloud (Apple-ID + app-spezifisches Passwort, CalDAV caldav.icloud.com), Google (OAuth Loopback + PKCE, CalDAV apidata.googleusercontent.com), Abos (webcal/ics, nur lesen, 15-min-Cache).
+- Geburtstage aus iCloud-Kontakten (CardDAV), Kontakt-Vorschläge beim Einladen.
+- Termine: anzeigen, anlegen, bearbeiten (Serie: ganze Serie relativ verschieben), löschen, verschieben per Ziehen; Ganztägig, Wiederholung (Vorlagen + bis-Datum), Hinweise (Liste wie iPhone), Teilnehmer/Einladungen, Fahrzeit, Ort, Link, Notizen. Konflikt bei ETag → Meldung.
+- Ansichten: Monat (Spuren, „+n weitere“, Ziehen mit Vorschau), Woche/Tag (Zeitraster, Ziehen/Größe ändern), Seitenleiste mit Kalenderliste (ein-/ausblenden, Farbe, Name), Suche.
+- Einstellungen: Konten, Abos, Kalender, Theme (System/Hell/Dunkel), Sprache (auto/de/en), KW-Nummern, Arbeitszeit, Standardkalender, Standard-Hinweis, Autostart (+ nur Widget), Widget an/oben.
+- Tray-Symbol mit Menü, Fenster schließen = im Hintergrund weiter, Einzelinstanz.
+- Desktop-Widget: rahmenlos, transparent, Größe/Position gemerkt, nächste Termine.
+- Windows-Benachrichtigungen für Hinweise (max. 5 min verspätet), Klick öffnet den Tag; Hinweis bei abgelaufener Google-Anmeldung.
+- Design nach morgen.so (siehe src/index.css für Farben/Abstände).
+
+## Phasen (je eine eigene Chat-Sitzung)
+1. **Gerüst + Sync (nur lesen):** Projekt, CI-Build, Konten-Speicher (DPAPI), iCloud-Anmeldung, Kalender + Termine laden (inkl. Serien), Monatsansicht nur anzeigen. → erste Test-exe.
+2. **Bearbeiten:** Termin-Panel (anlegen/ändern/löschen), Ziehen in der Monatsansicht, Abos, Geburtstage.
+3. **Woche/Tag-Ansicht**, Suche, Seitenleiste mit Farben/Namen.
+4. **Hintergrund:** Tray, Autostart, Benachrichtigungen, Widget.
+5. **Google**, Einladungen/Kontakte, Englisch, Einstellungen komplett, Übernahme der Electron-Einstellungen.
+6. **Feinschliff + Release** als Tagwerk 2.0 (Changelog, README, RAM messen).
+
+## Stand
+- [x] .NET-10-SDK auf dem Homeserver (`~/.dotnet`), WPF baut unter Linux.
+- [ ] Phase 1
