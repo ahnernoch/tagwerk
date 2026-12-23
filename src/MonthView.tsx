@@ -91,7 +91,9 @@ export default function MonthView({ cursor, state, onOpen, onNew, onDay, onMove,
 
   // Vorschau beim Ziehen: Termin um die Tagesdifferenz verschoben
   const shift = drag?.moved && drag.over != null && drag.over !== drag.from ? dayDiff(drag.from, drag.over) : 0
-  const ghost = drag && shift ? { ...drag.ev, start: addDays(drag.ev.start, shift), end: addDays(drag.ev.end, shift) } : null
+  const ghost = drag && shift ? { ...drag.ev, id: drag.ev.id + '#ghost', ghost: true, start: addDays(drag.ev.start, shift), end: addDays(drag.ev.end, shift) } : null
+  // die Vorschau nimmt beim Ziehen eine eigene Spur ein, vorhandene Termine rücken nach unten
+  const items: (CalEvent & { ghost?: boolean })[] = ghost ? [...shown, ghost] : shown
 
   return (
     <div className={'month' + (drag?.moved ? ' is-drag' : '')} onWheel={onWheel}>
@@ -100,11 +102,12 @@ export default function MonthView({ cursor, state, onOpen, onNew, onDay, onMove,
       </div>
       <div className="month-grid" ref={gridRef}>
         {weeks.map((wk) => {
-          const bars = layoutBars(shown, wk)
-          const over = bars.some((b) => b.lane >= lanes)
+          const all = layoutBars(items, wk)
+          const ghostBar = all.find((b) => b.item.ghost)
+          const bars = all.filter((b) => !b.item.ghost)
+          const over = all.some((b) => b.lane >= lanes)
           const maxLane = over ? lanes - 1 : lanes // letzte Spur für „+n weitere“
           const hidden = wk.map((_, i) => bars.filter((b) => b.lane >= maxLane && b.col <= i && b.col + b.span > i).length)
-          const ghostBar = ghost ? layoutBars([ghost], wk)[0] : undefined
           return (
             <div key={wk[0]} className="m-week">
               {wk.map((day) => (
@@ -157,9 +160,9 @@ export default function MonthView({ cursor, state, onOpen, onNew, onDay, onMove,
                     {t('+{n} weitere', { n })}
                   </button>
                 ))}
-                {ghost && ghostBar && (
+                {ghostBar && ghost && (
                   <div className={'m-ev ghost' + (ghost.allDay || ghostBar.span > 1 ? ' all' : '') + (ghostBar.contL ? ' cont-l' : '') + (ghostBar.contR ? ' cont-r' : '')}
-                    style={{ ['--c' as string]: cal.get(ghost.calendarId)?.color, gridColumn: `${ghostBar.col + 1} / span ${ghostBar.span}`, gridRow: 1 }}>
+                    style={{ ['--c' as string]: cal.get(ghost.calendarId)?.color, gridColumn: `${ghostBar.col + 1} / span ${ghostBar.span}`, gridRow: Math.min(ghostBar.lane, Math.max(0, maxLane - 1)) + 1 }}>
                     {!ghost.allDay && ghostBar.span === 1 && <span className="m-dot" />}
                     {!ghost.allDay && !ghostBar.contL && <span className="m-time">{fmtTime(ghost.start)}</span>}
                     <span className="m-title">{ghost.title}</span>

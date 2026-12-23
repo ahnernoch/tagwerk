@@ -15,7 +15,7 @@ export type Bar<T> = {
  * Termine einer Zeile (aufeinanderfolgende Tage) in Spuren legen:
  * mehrtägige Termine werden ein durchgehender Streifen, nichts überlappt.
  */
-export function layoutBars<T extends { start: number; end: number; allDay?: boolean }>(items: T[], days: number[]): Bar<T>[] {
+export function layoutBars<T extends { start: number; end: number; allDay?: boolean; ghost?: boolean }>(items: T[], days: number[]): Bar<T>[] {
   if (!days.length) return []
   // Tagesgrenzen über addDays (Sommer-/Winterzeit-Tage sind 23/25 h lang)
   const first = days[0], last = addDays(days[days.length - 1], 1)
@@ -29,7 +29,8 @@ export function layoutBars<T extends { start: number; end: number; allDay?: bool
     if (c0 < 0 || c1 < 0) continue
     bars.push({ item, col: c0, span: c1 - c0 + 1, contL: item.start < first, contR: item.end > last })
   }
-  bars.sort((a, b) => a.col - b.col || b.span - a.span || Number(!!b.item.allDay) - Number(!!a.item.allDay) || a.item.start - b.item.start)
+  // Zieh-Vorschau (ghost) zuerst, damit sie sichtbar bleibt und andere ausweichen
+  bars.sort((a, b) => a.col - b.col || Number(!!b.item.ghost) - Number(!!a.item.ghost) || b.span - a.span || Number(!!b.item.allDay) - Number(!!a.item.allDay) || a.item.start - b.item.start)
   const used: boolean[][] = []
   return bars.map((b) => {
     let lane = 0
