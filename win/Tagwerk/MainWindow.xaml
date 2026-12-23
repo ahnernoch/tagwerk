@@ -10,6 +10,7 @@
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="250"/>
       <ColumnDefinition Width="*"/>
+      <ColumnDefinition x:Name="PanelCol" Width="0"/>
     </Grid.ColumnDefinitions>
 
     <!-- Seitenleiste -->
@@ -37,7 +38,10 @@
             <StackPanel>
               <TextBlock Text="KONTEN" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
               <StackPanel x:Name="AccountList"/>
-              <Button Content="iCloud verbinden …" HorizontalAlignment="Left" Margin="0,6,0,0" FontSize="12" Padding="8,3" Click="OnLogin"/>
+              <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <Button Content="iCloud verbinden …" FontSize="12" Padding="8,3" Click="OnLogin"/>
+                <Button Content="Abo hinzufügen …" FontSize="12" Padding="8,3" Margin="6,0,0,0" Click="OnAddSub" ToolTip="Kalender-Abo (webcal/ics), z. B. Feiertage oder Spielpläne"/>
+              </StackPanel>
             </StackPanel>
           </Border>
         </StackPanel>
@@ -50,6 +54,7 @@
         <DockPanel>
           <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
             <Button x:Name="RefreshBtn" Content="⟳" ToolTip="Neu abgleichen (F5)" Padding="9,4" Click="OnRefresh"/>
+            <Button Content="+ Termin" Style="{StaticResource Primary}" Margin="8,0,0,0" Padding="12,4" ToolTip="Neuer Termin (Strg+N)" Click="OnNew"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal">
             <Button Content="Heute" Click="OnToday" Margin="0,0,10,0"/>
@@ -64,17 +69,28 @@
       </Border>
       <Grid>
         <local:MonthView x:Name="Month"/>
+        <!-- Meldung unten -->
+        <Border x:Name="Toast" Visibility="Collapsed" Panel.ZIndex="5" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="20"
+                Background="#22252b" CornerRadius="9" Padding="14,9" MaxWidth="560">
+          <TextBlock x:Name="ToastText" Foreground="White" TextWrapping="Wrap" FontSize="13"/>
+        </Border>
         <!-- Willkommen (noch kein Konto) -->
         <Border x:Name="Welcome" Background="{DynamicResource Panel}" Visibility="Collapsed">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380">
             <Image Source="pack://application:,,,/Assets/icon-64.png" Width="56" Height="56" Margin="0,0,0,14"/>
             <TextBlock Text="Willkommen bei Tagwerk" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="Verbinde deinen iCloud-Kalender, um deine Termine zu sehen." Foreground="{DynamicResource Muted}"
+            <TextBlock Text="Verbinde deinen iCloud-Kalender, um deine Termine zu sehen. Oder füge ein Kalender-Abo hinzu." Foreground="{DynamicResource Muted}"
                        TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,16"/>
-            <Button Content="Mit iCloud verbinden" Style="{StaticResource Primary}" HorizontalAlignment="Center" Padding="16,7" Click="OnLogin"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <Button Content="Mit iCloud verbinden" Style="{StaticResource Primary}" Padding="16,7" Click="OnLogin"/>
+              <Button Content="Abo hinzufügen" Padding="14,7" Margin="8,0,0,0" Click="OnAddSub"/>
+            </StackPanel>
           </StackPanel>
         </Border>
       </Grid>
     </DockPanel>
+
+    <!-- Termin-Spalte -->
+    <local:EventPanel x:Name="Panel" Grid.Column="2" Visibility="Collapsed"/>
   </Grid>
 </Window>

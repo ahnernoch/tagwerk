@@ -8,6 +8,7 @@ namespace Tagwerk.Core;
 public sealed class DavException(string message, HttpStatusCode? status = null) : Exception(message)
 {
     public HttpStatusCode? Status { get; } = status;
+    public bool Conflict => Status == HttpStatusCode.PreconditionFailed;
 }
 
 /// <summary>Ein Kalenderobjekt (.ics) vom Server.</summary>
@@ -44,15 +45,17 @@ public sealed class CalDavClient
     })
     { Timeout = TimeSpan.FromSeconds(60) };
 
-    async Task<(HttpResponseMessage res, Uri url)> Send(string method, Uri url, string? body, int depth, CancellationToken ct)
+    async Task<(HttpResponseMessage res, Uri url)> Send(string method, Uri url, string? body, int depth, CancellationToken ct,
+        string contentType = "application/xml", (string name, string value)[]? headers = null, bool allow404 = false)
     {
         for (int hop = 0; hop < 5; hop++)
         {
             var req = new HttpRequestMessage(new HttpMethod(method), url);
             req.Headers.TryAddWithoutValidation("Authorization", auth);
             req.Headers.UserAgent.ParseAdd("Tagwerk/2.0");
-            if (method != "GET") req.Headers.Add("Depth", depth.ToString());
-            if (body != null) req.Content = new StringContent(body, Encoding.UTF8, new MediaTypeHeaderValue("application/xml"));
+            if (method is "PROPFIND" or "REPORT") req.Headers.Add("Depth", depth.ToString());
+            foreach (var (n, v) in headers ?? []) req.Headers.TryAddWithoutValidation(n, v);
+            if (body != null) req.Content = new StringContent(body, Encoding.UTF8, new MediaTypeHeaderValue(contentType) { CharSet = "utf-8" });
             var res = await http.SendAsync(req, ct);
             if ((int)res.StatusCode is >= 300 and < 400 && res.Headers.Location is { } loc)
             {
@@ -62,6 +65,9 @@ public sealed class CalDavClient
             }
             if (res.StatusCode == HttpStatusCode.Unauthorized)
                 throw new DavException("Anmeldung fehlgeschlagen – Apple-ID oder app-spezifisches Passwort falsch?", res.StatusCode);
+            if (res.StatusCode == HttpStatusCode.PreconditionFailed)
+                throw new DavException("Der Termin wurde inzwischen woanders geändert. Bitte neu laden und noch einmal versuchen.", res.StatusCode);
+            if (allow404 && res.StatusCode == HttpStatusCode.NotFound) return (res, url);
             if (!res.IsSuccessStatusCode)
                 throw new DavException($"Server antwortet mit {(int)res.StatusCode}", res.StatusCode);
             return (res, url);
@@ -149,6 +155,69 @@ public sealed class CalDavClient
             """;
         var (doc, url) = await Xml("REPORT", new Uri(calendarUrl), body, 1, ct);
         return ParseObjects(doc, url);
+    }
+
+    static string? Etag(HttpResponseMessage res) =>
+        res.Headers.ETag?.ToString() ?? (res.Headers.TryGetValues("ETag", out var v) ? v.FirstOrDefault() : null);
+
+    /// <summary>Ein Kalenderobjekt direkt holen (null = nicht mehr vorhanden).</summary>
+    public async Task<DavObject?> GetAsync(string url, CancellationToken ct = default)
+    {
+        var (res, _) = await Send("GET", new Uri(url), null, 0, ct, allow404: true);
+        using (res)
+        {
+            if (res.StatusCode == HttpStatusCode.NotFound) return null;
+            return new DavObject(url, Etag(res) ?? "", await res.Content.ReadAsStringAsync(ct));
+        }
+    }
+
+    /// <summary>Kalenderobjekt schreiben. etag = null: nur neu anlegen (If-None-Match), sonst nur, wenn unverändert (If-Match).</summary>
+    public async Task<string?> PutAsync(string url, string ics, string? etag, CancellationToken ct = default)
+    {
+        (string, string)[] h = string.IsNullOrEmpty(etag) ? [("If-None-Match", "*")] : [("If-Match", etag)];
+        var (res, _) = await Send("PUT", new Uri(url), ics, 0, ct, "text/calendar", h);
+        using (res) return Etag(res);
+    }
+
+    /// <summary>Kalenderobjekt löschen (schon weg = auch gut).</summary>
+    public async Task DeleteAsync(string url, string? etag, CancellationToken ct = default)
+    {
+        (string, string)[] h = string.IsNullOrEmpty(etag) ? [] : [("If-Match", etag)];
+        var (res, _) = await Send("DELETE", new Uri(url), null, 0, ct, headers: h, allow404: true);
+        res.Dispose();
+    }
+
+    // ---------- CardDAV (Kontakte, nur lesen) ----------
+
+    public static readonly Uri ICloudContacts = new("https://contacts.icloud.com/");
+
+    /// <summary>Alle vCards aller Adressbücher (Server = Kontakte-Server).</summary>
+    public async Task<List<string>> CardsAsync(CancellationToken ct = default)
+    {
+        XNamespace CARD = "urn:ietf:params:xml:ns:carddav";
+        var (doc, url) = await Xml("PROPFIND", server,
+            """<d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>""", 0, ct);
+        var principal = Href(doc.Descendants(D + "current-user-principal").FirstOrDefault())
+            ?? throw new DavException("Kontakte: kein Benutzer gefunden");
+        var pUrl = new Uri(url, principal);
+        var (doc2, url2) = await Xml("PROPFIND", pUrl,
+            """<d:propfind xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:prop><card:addressbook-home-set/></d:prop></d:propfind>""", 0, ct);
+        var h = Href(doc2.Descendants(CARD + "addressbook-home-set").FirstOrDefault())
+            ?? throw new DavException("Kontakte: kein Adressbuch gefunden");
+        var hUrl = new Uri(url2, h);
+        var (doc3, url3) = await Xml("PROPFIND", hUrl, """<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>""", 1, ct);
+        var books = doc3.Descendants(D + "response")
+            .Where(r => r.Descendants(CARD + "addressbook").Any())
+            .Select(r => r.Element(D + "href")?.Value.Trim()).Where(x => x != null)
+            .Select(x => new Uri(url3, x!)).ToList();
+        var all = new List<string>();
+        foreach (var book in books)
+        {
+            var (q, _) = await Xml("REPORT", book,
+                """<card:addressbook-query xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:prop><d:getetag/><card:address-data/></d:prop></card:addressbook-query>""", 1, ct);
+            all.AddRange(q.Descendants(CARD + "address-data").Select(e => e.Value).Where(v => !string.IsNullOrWhiteSpace(v)));
+        }
+        return all;
     }
 
     internal static List<DavObject> ParseObjects(XDocument doc, Uri baseUrl)

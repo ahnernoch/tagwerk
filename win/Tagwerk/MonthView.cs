@@ -15,6 +15,17 @@ public sealed class MonthView : UserControl
     const double Head = 26; // Platz für die Tageszahl
 
     public event Action<int>? Step;
+    /// <summary>Klick auf einen Termin.</summary>
+    public event Action<CalEvent>? Open;
+    /// <summary>Doppelklick auf einen Tag.</summary>
+    public event Action<DateTime>? NewOn;
+    /// <summary>Termin um n Tage verschoben (Ziehen).</summary>
+    public event Action<CalEvent, int>? Move;
+    public event Action<CalEvent>? ContextEvent;
+    public event Action<DateTime>? ContextDay;
+
+    /// <summary>Gerade im Panel geöffneter Termin (wird hervorgehoben).</summary>
+    public string? SelectedId { get; set; }
 
     DateTime cursor = DateTime.Today;
     List<CalEvent> events = [];
@@ -60,6 +71,66 @@ public sealed class MonthView : UserControl
             if (n != lanes) { lanes = n; Render(); }
         };
         MouseWheel += OnWheel;
+        MouseMove += OnDragMove;
+        MouseLeftButtonUp += OnDragUp;
+        LostMouseCapture += (_, _) => { if (drag != null) { drag = null; Render(); } };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape && drag != null) { ReleaseMouseCapture(); e.Handled = true; } };
+    }
+
+    // ---------- Ziehen ----------
+    sealed class Drag
+    {
+        public required CalEvent Ev;
+        public required DateTime From;
+        public required Point At;
+        public bool Fixed, Moved;
+        public DateTime? Over;
+    }
+    Drag? drag;
+
+    DateTime? DayAt(Point p)
+    {
+        if (body.ActualWidth <= 0 || body.ActualHeight <= 0) return null;
+        if (p.X < 0 || p.Y < 0 || p.X >= body.ActualWidth || p.Y >= body.ActualHeight) return null;
+        int col = Math.Clamp((int)(p.X / (body.ActualWidth / 7)), 0, 6);
+        int row = Math.Clamp((int)(p.Y / (body.ActualHeight / 6)), 0, 5);
+        return Dates.MonthGrid(cursor)[row * 7 + col];
+    }
+
+    void StartDrag(CalEvent e, MouseButtonEventArgs args, bool isFixed)
+    {
+        var p = args.GetPosition(body);
+        var from = DayAt(p) ?? e.Start.Date;
+        // Ausgangstag nicht vor dem Beginn (bei Streifen, die in die Zeile hineinlaufen, zählt die Position)
+        drag = new Drag { Ev = e, From = from, At = p, Fixed = isFixed };
+        Focus();
+        CaptureMouse();
+        args.Handled = true;
+    }
+
+    void OnDragMove(object sender, MouseEventArgs e)
+    {
+        if (drag == null || drag.Fixed) return;
+        var p = e.GetPosition(body);
+        if (!drag.Moved && (p - drag.At).Length < 5) return;
+        drag.Moved = true;
+        Cursor = Cursors.SizeAll;
+        var over = DayAt(p);
+        if (over == drag.Over) return;
+        drag.Over = over;
+        Render();
+    }
+
+    void OnDragUp(object sender, MouseButtonEventArgs e)
+    {
+        var d = drag;
+        if (d == null) return;
+        drag = null;
+        Cursor = null;
+        ReleaseMouseCapture();
+        if (!d.Moved) { Open?.Invoke(d.Ev); return; }
+        Render();
+        if (d.Over is { } over && over != d.From) Move?.Invoke(d.Ev, (int)Math.Round((over - d.From).TotalDays));
     }
 
     public void Show(DateTime cursor, List<CalEvent> events, IEnumerable<CalendarInfo> calendars, HashSet<string> hidden)
@@ -77,7 +148,7 @@ public sealed class MonthView : UserControl
     void OnWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        if (DateTime.Now < wheelLock) return;
+        if (drag != null || DateTime.Now < wheelLock) return;
         wheelAcc += e.Delta;
         if (Math.Abs(wheelAcc) < 50) return;
         Step?.Invoke(wheelAcc < 0 ? 1 : -1);
@@ -95,6 +166,13 @@ public sealed class MonthView : UserControl
         var now = DateTime.Now;
         var panel = Theme.Brush("Panel");
         var today = DateTime.Today;
+        // Vorschau beim Ziehen: Termin um die Tagesdifferenz verschoben, nimmt eine eigene Spur ein
+        CalEvent? ghost = null;
+        if (drag is { Moved: true, Over: { } ov } && ov != drag.From)
+        {
+            var shift = ov - drag.From;
+            ghost = drag.Ev with { Id = drag.Ev.Id + "#ghost", Start = drag.Ev.Start + shift, End = drag.Ev.End + shift };
+        }
 
         for (int w = 0; w < 6; w++)
         {
@@ -120,6 +198,8 @@ public sealed class MonthView : UserControl
                 if (day == today) { pill.Background = B(Color.FromRgb(0xe5, 0x48, 0x4d)); num.Foreground = Brushes.White; }
                 else if (day.Month != cursor.Month) num.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                 cell.Child = pill;
+                cell.MouseLeftButtonDown += (_, a) => { if (a.ClickCount == 2) { NewOn?.Invoke(day); a.Handled = true; } };
+                cell.MouseRightButtonUp += (_, a) => { ContextDay?.Invoke(day); a.Handled = true; };
                 Grid.SetColumn(cell, i);
                 week.Children.Add(cell);
             }
@@ -129,11 +209,19 @@ public sealed class MonthView : UserControl
             for (int i = 0; i < 7; i++) layer.ColumnDefinitions.Add(new ColumnDefinition());
             for (int l = 0; l < lanes; l++) layer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(Lane) });
 
-            var all = Lanes.Layout(shown, wk, e => e.Start, e => e.End, e => e.AllDay);
+            var items = ghost != null ? shown.Append(ghost) : shown;
+            var all = Lanes.Layout(items, wk, e => e.Start, e => e.End, e => e.AllDay, e => ReferenceEquals(e, ghost));
+            var ghostBar = all.FirstOrDefault(b => ReferenceEquals(b.Item, ghost));
+            all = all.Where(b => !ReferenceEquals(b.Item, ghost)).ToList();
             bool over = all.Any(b => b.Lane >= lanes);
             int maxLane = over ? lanes - 1 : lanes; // letzte Spur für „+n weitere“
             foreach (var b in all.Where(b => b.Lane < maxLane))
                 layer.Children.Add(BarElement(b, now, panel));
+            if (ghostBar != null)
+            {
+                var g = BarElement(ghostBar with { Lane = Math.Min(ghostBar.Lane, Math.Max(0, maxLane - 1)) }, now, panel, true);
+                layer.Children.Add(g);
+            }
             if (over)
                 for (int i = 0; i < 7; i++)
                 {
@@ -169,7 +257,7 @@ public sealed class MonthView : UserControl
         return s;
     }
 
-    FrameworkElement BarElement(Bar<CalEvent> b, DateTime now, Color panel)
+    FrameworkElement BarElement(Bar<CalEvent> b, DateTime now, Color panel, bool isGhost = false)
     {
         var e = b.Item;
         var color = Theme.Parse(cals.TryGetValue(e.CalendarUrl, out var c) ? c.Color : "#a259d9");
@@ -200,13 +288,23 @@ public sealed class MonthView : UserControl
             Margin = new Thickness(l, 0, r, 0),
             Padding = new Thickness(bar ? 7 : 4, 0, 4, 0),
             CornerRadius = new CornerRadius(b.ContL ? 0 : rad, b.ContR ? 0 : rad, b.ContR ? 0 : rad, b.ContL ? 0 : rad),
-            Background = bar ? B(Theme.Mix(color, panel, 0.22)) : Brushes.Transparent,
-            ToolTip = Describe(e),
-            Opacity = e.End < now ? 0.55 : 1,
+            Background = bar || isGhost ? B(Theme.Mix(color, panel, isGhost ? 0.4 : 0.22)) : Brushes.Transparent,
+            ToolTip = isGhost || drag != null ? null : Describe(e),
+            Opacity = drag?.Moved == true && drag.Ev.Id == e.Id && !isGhost ? 0.35 : e.End < now ? 0.55 : 1,
             Cursor = Cursors.Hand,
+            BorderBrush = isGhost || e.Id == SelectedId ? B(color) : null,
+            BorderThickness = isGhost || e.Id == SelectedId ? new Thickness(1.5) : new Thickness(0),
+            IsHitTestVisible = !isGhost,
         };
         TextElement.SetFontSize(border, 12);
-        if (!bar)
+        if (!isGhost)
+        {
+            var cal = cals.TryGetValue(e.CalendarUrl, out var ci) ? ci : null;
+            bool isFixed = cal == null || cal.ReadOnly || e.Recurring;
+            border.MouseLeftButtonDown += (_, a) => { if (a.ClickCount == 1) StartDrag(e, a, isFixed); else a.Handled = true; };
+            border.MouseRightButtonUp += (_, a) => { ContextEvent?.Invoke(e); a.Handled = true; };
+        }
+        if (!bar && !isGhost)
         {
             border.MouseEnter += (_, _) => border.SetResourceReference(Border.BackgroundProperty, "Line2");
             border.MouseLeave += (_, _) => border.Background = Brushes.Transparent;

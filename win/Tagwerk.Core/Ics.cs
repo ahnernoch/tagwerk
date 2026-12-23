@@ -40,6 +40,7 @@ public static class Ics
             var recurring = master.RecurrenceRules.Count > 0 || master.Properties.Any(p => p.Name.Equals("RDATE", StringComparison.OrdinalIgnoreCase));
             try
             {
+                var (repeat, until) = ReadRepeat(master, tz);
                 if (!recurring)
                 {
                     var ev = Single(master, objUrl, etag, calendarUrl, tz);
@@ -68,6 +69,8 @@ public static class Ics
                         Id = objUrl + "#" + (src.RecurrenceId ?? occ.Period.StartTime).AsUtc.ToString("yyyyMMdd'T'HHmmss"),
                         Recurring = true,
                         OccurrenceStart = rid,
+                        Repeat = repeat,
+                        RepeatUntil = until,
                     });
                 }
             }
@@ -77,6 +80,35 @@ public static class Ics
             }
         }
         return outList;
+    }
+
+    /// <summary>Wiederholung als Vorlage wie im Termin-Panel (sonst „benutzerdefiniert“, bleibt dann unverändert).</summary>
+    public static (Repeat, DateOnly?) ReadRepeat(CalendarEvent master, TimeZoneInfo tz)
+    {
+        var r = master.RecurrenceRules.FirstOrDefault();
+        if (r == null)
+            return (master.Properties.Any(p => p.Name.Equals("RDATE", StringComparison.OrdinalIgnoreCase)) ? Repeat.Custom : Repeat.None, null);
+        if (master.RecurrenceRules.Count > 1 || r.Count != null) return (Repeat.Custom, null);
+        DateOnly? until = r.Until is { } u ? DateOnly.FromDateTime(ToLocal(u, tz)) : null;
+        int iv = r.Interval <= 0 ? 1 : r.Interval;
+        var days = r.ByDay.Select(d => d.DayOfWeek).ToList();
+        bool others = r.ByMonthDay.Count + r.ByMonth.Count + r.ByYearDay.Count + r.ByWeekNo.Count + r.ByHour.Count + r.ByMinute.Count
+            + r.BySecond.Count + r.BySetPosition.Count > 0 || r.ByDay.Any(d => d.Offset is not null and not 0);
+        if (others) return (Repeat.Custom, null);
+        if (r.Frequency == FrequencyType.Weekly && iv == 1 && days.Count == 5 &&
+            new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday }.All(days.Contains))
+            return (Repeat.Weekdays, until);
+        if (days.Count > 1) return (Repeat.Custom, null);
+        var rep = (r.Frequency, iv, days.Count) switch
+        {
+            (FrequencyType.Daily, 1, 0) => Repeat.Daily,
+            (FrequencyType.Weekly, 1, _) => Repeat.Weekly,
+            (FrequencyType.Weekly, 2, _) => Repeat.Biweekly,
+            (FrequencyType.Monthly, 1, 0) => Repeat.Monthly,
+            (FrequencyType.Yearly, 1, 0) => Repeat.Yearly,
+            _ => Repeat.Custom,
+        };
+        return (rep, rep == Repeat.Custom ? null : until);
     }
 
     static CalEvent? Single(CalendarEvent ev, string url, string etag, string calendarUrl, TimeZoneInfo tz)
@@ -118,6 +150,7 @@ public static class Ics
             Notes = N(ev.Description),
             Alarms = alarms,
             TravelMin = travel,
+            AttendeeCount = ev.Attendees.Count,
         };
     }
 }

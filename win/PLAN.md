@@ -40,4 +40,12 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   Hell/Dunkel nach Windows (live), Abgleich alle 5 min + Nachbarmonate vorladen.
   CI: `.github/workflows/nativ.yml` → Vorabversion `nativ-test` (Tagwerk.exe ~1 MB, framework-abhängig).
   - [x] Auf dem PC getestet (2026-12-23): Anmeldung, Termine, Serien, mehrtägige Streifen, Dunkel – sieht richtig aus
-- [ ] Phase 2
+- [x] Phase 2 (2026-12-23, noch nicht auf dem PC getestet): Termin-Spalte rechts (Fenster wird 380 px breiter; anlegen, ändern, löschen,
+  ganztägig, Wiederholung + Ende, Wegzeit, 2 Hinweise wie iPhone, Kalender wechseln, URL, Notizen; Serie = ganze Serie relativ verschieben, BYDAY zieht mit),
+  `IcsWriter`: schreibt zeilenweise nur Geändertes ins vorhandene .ics (Teilnehmer, Apple-Felder, Ausnahmen bleiben), eigene VTIMEZONE,
+  PUT mit If-Match/If-None-Match (412 → Meldung), Ziehen in der Monatsansicht mit Vorschau (eigene Spur), Doppelklick = neuer Termin,
+  Rechtsklick-Menüs (Öffnen/Duplizieren/Löschen, Neuer/Ganztägiger Termin), „+ Termin“ / Strg+N, Meldung unten bei Fehlern,
+  Abos (`abos.json`, 15-min-Cache, Rechtsklick in der Seitenleiste = entfernen), Geburtstage aus iCloud-Kontakten (CardDAV, 6 h Cache). 28 Tests.
+  Offen/Feinschliff: Kalender-Popup des Datumsfelds ist noch hell (Dunkelmodus), Teilnehmer nur Anzeige der Anzahl (Phase 5).
+  - [ ] Auf dem PC testen
+- [ ] Phase 3

@@ -31,4 +31,37 @@ public sealed record CalEvent
     public string? Notes { get; init; }
     public IReadOnlyList<int> Alarms { get; init; } = [];
     public int TravelMin { get; init; }
+    public Repeat Repeat { get; init; }
+    /// <summary>Letzter Tag der Serie (lokal), falls begrenzt.</summary>
+    public DateOnly? RepeatUntil { get; init; }
+    public int AttendeeCount { get; init; }
+
+    /// <summary>Die bearbeitbaren Felder dieses Termins.</summary>
+    public EventFields ToFields() => new()
+    {
+        Title = Title, Location = Location, Link = Link, Notes = Notes, AllDay = AllDay,
+        Start = Start, End = End, Repeat = Repeat, RepeatUntil = RepeatUntil, Alarms = Alarms, TravelMin = TravelMin,
+    };
 }
+
+public enum Repeat { None, Daily, Weekdays, Weekly, Biweekly, Monthly, Yearly, Custom }
+
+/// <summary>Bearbeitbare Felder eines Termins (aus dem Termin-Panel). Zeiten lokal, Ende exklusiv.</summary>
+public sealed record EventFields
+{
+    public string Title { get; init; } = "";
+    public string? Location { get; init; }
+    public string? Link { get; init; }
+    public string? Notes { get; init; }
+    public bool AllDay { get; init; }
+    public DateTime Start { get; init; }
+    public DateTime End { get; init; }
+    public Repeat Repeat { get; init; }
+    public DateOnly? RepeatUntil { get; init; }
+    /// <summary>Minuten vor Beginn (negativ = danach, ganztägig z. B. -540 = 9:00 am Tag).</summary>
+    public IReadOnlyList<int> Alarms { get; init; } = [];
+    public int TravelMin { get; init; }
+}
+
+/// <summary>Abonnierter Kalender (webcal/ics, nur lesen).</summary>
+public sealed record Subscription(string Id, string Url, string Name, string Color);

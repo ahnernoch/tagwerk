@@ -47,6 +47,8 @@ public sealed class UiPrefs
     public double? Width { get; set; }
     public double? Height { get; set; }
     public bool Maximized { get; set; }
+    /// <summary>Zuletzt benutzter Kalender für neue Termine.</summary>
+    public string? DefaultCalendar { get; set; }
 
     static string PathOf => Paths.File("oberflaeche.json");
 
@@ -61,4 +63,19 @@ public sealed class UiPrefs
         try { System.IO.File.WriteAllText(PathOf, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
         catch { /* nicht schlimm */ }
     }
+}
+
+/// <summary>Abos (Links, Name, Farbe) – keine Geheimnisse, darum einfache JSON-Datei.</summary>
+public sealed class JsonSubStore : ISubStore
+{
+    static string PathOf => Paths.File("abos.json");
+
+    public List<Subscription> Load()
+    {
+        try { return JsonSerializer.Deserialize<List<Subscription>>(System.IO.File.ReadAllText(PathOf)) ?? []; }
+        catch { return []; }
+    }
+
+    public void Save(List<Subscription> subs) =>
+        System.IO.File.WriteAllText(PathOf, JsonSerializer.Serialize(subs, new JsonSerializerOptions { WriteIndented = true }));
 }
