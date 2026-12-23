@@ -1,0 +1,40 @@
+name: Nativ (C#/WPF)
+
+# Testversion des nativen Neubaus: bei jedem Push auf den Branch nativ (Ordner win/)
+on:
+  push:
+    branches: [nativ]
+    paths: [win/**, build-res/**, .github/workflows/nativ.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Tests
+        run: dotnet test win/Tagwerk.Tests -c Release
+      - name: Build
+        run: dotnet publish win/Tagwerk -c Release -r win-x64 -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tagwerk-nativ
+          path: out/Tagwerk.exe
+      - name: Testversion veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nativ-test
+          name: Tagwerk nativ – Testversion
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          files: out/Tagwerk.exe
+          body: |
+            Testversion des nativen Neubaus (C#/WPF), Stand ${{ github.sha }}.
+            Braucht die **.NET 10 Desktop Runtime** (x64): https://dotnet.microsoft.com/download/dotnet/10.0 – fehlt sie, bietet Windows den Download beim Start an.
+            Nicht für den Alltag gedacht: die normale Version ist weiter Tagwerk 1.6.x.

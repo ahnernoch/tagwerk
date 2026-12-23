@@ -1,0 +1,27 @@
+<Window x:Class="Tagwerk.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="iCloud verbinden" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="pack://application:,,,/Assets/icon.ico"
+        Background="{DynamicResource Panel}" FontFamily="{DynamicResource UiFont}" FontSize="14"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <StackPanel Margin="20">
+    <TextBlock Text="iCloud-Kalender verbinden" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,0,0,14">
+      Tagwerk braucht ein <Run FontWeight="SemiBold">app-spezifisches Passwort</Run>, nicht dein normales Apple-Passwort.
+      Erstellen unter <Hyperlink NavigateUri="https://account.apple.com" RequestNavigate="OnLink">account.apple.com</Hyperlink>
+      → Anmeldung und Sicherheit → App-spezifische Passwörter.
+    </TextBlock>
+    <TextBlock Text="Apple-ID (E-Mail)" FontSize="12" Margin="0,0,0,4"/>
+    <TextBox x:Name="User" Margin="0,0,0,10"/>
+    <TextBlock Text="App-spezifisches Passwort" FontSize="12" Margin="0,0,0,4"/>
+    <PasswordBox x:Name="Pass" Margin="0,0,0,6"/>
+    <TextBlock Text="Die Zugangsdaten werden verschlüsselt nur auf diesem PC gespeichert." FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Error" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+      <Button Content="Abbrechen" IsCancel="True" Margin="0,0,8,0"/>
+      <Button x:Name="Ok" Content="Verbinden" Style="{StaticResource Primary}" IsDefault="True" Click="OnOk"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

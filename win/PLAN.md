@@ -32,4 +32,12 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
 
 ## Stand
 - [x] .NET-10-SDK auf dem Homeserver (`~/.dotnet`), WPF baut unter Linux.
-- [ ] Phase 1
+- [x] Phase 1 (2026-12-23): Gerüst `win/` (Tagwerk.Core = Logik ohne Windows, Tagwerk = WPF, Tagwerk.Tests = xUnit, 18 Tests),
+  CalDAV-Client (PROPFIND/REPORT, Weiterleitungen manuell, damit die Anmeldung beim iCloud-Hostwechsel bleibt),
+  iCal → Termine mit Ical.Net 5 (Serien, Ausnahmen, Zeitzonen, ganztägig), Spuren-Logik aus lanes.ts portiert,
+  DPAPI-Konten `%APPDATA%\Tagwerk-nativ\konten.bin`, `oberflaeche.json` (Fenster, ausgeblendete Kalender),
+  Monatsansicht (nur anzeigen, Tooltips, „+n weitere“, Mausrad blättert, Pfeiltasten/T/F5), Seitenleiste (Kalender ein/aus, Konten),
+  Hell/Dunkel nach Windows (live), Abgleich alle 5 min + Nachbarmonate vorladen.
+  CI: `.github/workflows/nativ.yml` → Vorabversion `nativ-test` (Tagwerk.exe ~1 MB, framework-abhängig).
+  - [ ] Auf dem PC testen: Anmeldung, Termine, Serien, Darstellung (Screenshots)
+- [ ] Phase 2

@@ -1,0 +1,80 @@
+<Window x:Class="Tagwerk.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Tagwerk"
+        Title="Tagwerk" Width="1200" Height="800" MinWidth="720" MinHeight="480"
+        Icon="pack://application:,,,/Assets/icon.ico"
+        Background="{DynamicResource Bg}" FontFamily="{DynamicResource UiFont}" FontSize="14"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="250"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- Seitenleiste -->
+    <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="14">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Image Source="pack://application:,,,/Assets/icon-64.png" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <TextBlock Text="Tagwerk" FontSize="17" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+
+          <Border BorderBrush="{DynamicResource Line2}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,6,0,0">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="KALENDER" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                <Border x:Name="SyncBadge" CornerRadius="99" Padding="6,1" Margin="6,0,0,0" HorizontalAlignment="Left" Background="{DynamicResource Line2}">
+                  <TextBlock x:Name="SyncText" FontSize="11" FontWeight="Medium" Text=""/>
+                </Border>
+              </DockPanel>
+              <StackPanel x:Name="CalList"/>
+            </StackPanel>
+          </Border>
+
+          <Border BorderBrush="{DynamicResource Line2}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
+            <StackPanel>
+              <TextBlock Text="KONTEN" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+              <StackPanel x:Name="AccountList"/>
+              <Button Content="iCloud verbinden …" HorizontalAlignment="Left" Margin="0,6,0,0" FontSize="12" Padding="8,3" Click="OnLogin"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <!-- Hauptbereich -->
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,10">
+        <DockPanel>
+          <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+            <Button x:Name="RefreshBtn" Content="⟳" ToolTip="Neu abgleichen (F5)" Padding="9,4" Click="OnRefresh"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Heute" Click="OnToday" Margin="0,0,10,0"/>
+            <Button Content="‹" Padding="10,4" Click="OnPrev" ToolTip="Voriger Monat"/>
+            <Button Content="›" Padding="10,4" Click="OnNext" Margin="2,0,12,0" ToolTip="Nächster Monat"/>
+            <TextBlock x:Name="MonthTitle" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Border x:Name="ErrorBar" DockPanel.Dock="Top" Background="#fde3e6" Padding="14,6" Visibility="Collapsed">
+        <TextBlock x:Name="ErrorText" Foreground="#c22f40" TextWrapping="Wrap" FontSize="12"/>
+      </Border>
+      <Grid>
+        <local:MonthView x:Name="Month"/>
+        <!-- Willkommen (noch kein Konto) -->
+        <Border x:Name="Welcome" Background="{DynamicResource Panel}" Visibility="Collapsed">
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380">
+            <Image Source="pack://application:,,,/Assets/icon-64.png" Width="56" Height="56" Margin="0,0,0,14"/>
+            <TextBlock Text="Willkommen bei Tagwerk" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Text="Verbinde deinen iCloud-Kalender, um deine Termine zu sehen." Foreground="{DynamicResource Muted}"
+                       TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,16"/>
+            <Button Content="Mit iCloud verbinden" Style="{StaticResource Primary}" HorizontalAlignment="Center" Padding="16,7" Click="OnLogin"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </DockPanel>
+  </Grid>
+</Window>

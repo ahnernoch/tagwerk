@@ -1,0 +1,123 @@
+using Ical.Net;
+using Ical.Net.CalendarComponents;
+using Ical.Net.DataTypes;
+using Ical.Net.Evaluation;
+
+namespace Tagwerk.Core;
+
+/// <summary>iCal-Daten in einzelne Termine (inkl. Serien) zerlegen.</summary>
+public static class Ics
+{
+    const int MaxOccurrences = 3000;
+
+    /// <summary>Zeitpunkt in lokale Zeit wandeln (ganztägig: lokale Mitternacht dieses Datums).</summary>
+    public static DateTime ToLocal(CalDateTime t, TimeZoneInfo tz)
+    {
+        if (!t.HasTime) return t.Date.ToDateTime(TimeOnly.MinValue);
+        if (t.IsFloating) return DateTime.SpecifyKind(t.Value, DateTimeKind.Unspecified);
+        return DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(t.AsUtc, tz), DateTimeKind.Unspecified);
+    }
+
+    /// <summary>
+    /// Zerlegt ein Kalenderobjekt (ein .ics, ggf. mit mehreren UIDs wie bei Abos) in Termine,
+    /// die den Zeitraum [from, to) berühren. Zeiten lokal in <paramref name="tz"/>.
+    /// </summary>
+    public static List<CalEvent> Expand(string data, string url, string etag, string calendarUrl, DateTime from, DateTime to, TimeZoneInfo? tz = null)
+    {
+        tz ??= TimeZoneInfo.Local;
+        var outList = new List<CalEvent>();
+        Calendar? cal;
+        try { cal = Calendar.Load(data); }
+        catch { return outList; }
+        if (cal == null) return outList;
+
+        // pro UID einzeln, damit ein fehlerhafter Termin nicht alle anderen mitreißt
+        var multi = cal.Events.Select(e => e.Uid).Distinct().Count() > 1;
+        foreach (var group in cal.Events.GroupBy(e => e.Uid ?? ""))
+        {
+            var master = group.FirstOrDefault(e => e.RecurrenceId == null) ?? group.First();
+            var objUrl = multi ? url + "/" + group.Key : url;
+            var recurring = master.RecurrenceRules.Count > 0 || master.Properties.Any(p => p.Name.Equals("RDATE", StringComparison.OrdinalIgnoreCase));
+            try
+            {
+                if (!recurring)
+                {
+                    var ev = Single(master, objUrl, etag, calendarUrl, tz);
+                    if (ev != null && ev.End > from && ev.Start < to) outList.Add(ev);
+                    continue;
+                }
+                var sub = new Calendar();
+                foreach (var e in group) sub.Events.Add(e.Copy<CalendarEvent>()!);
+                // etwas früher anfangen, damit lange Termine, die vor dem Zeitraum beginnen, dabei sind
+                var startFrom = new CalDateTime(DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeToUtc(from.AddDays(-60), tz), DateTimeKind.Utc), "UTC");
+                int n = 0;
+                foreach (var occ in sub.GetOccurrences(startFrom, new EvaluationOptions { MaxUnmatchedIncrementsLimit = 5000 }))
+                {
+                    if (++n > MaxOccurrences) break;
+                    var src = (CalendarEvent)occ.Source;
+                    var s = ToLocal(occ.Period.StartTime, tz);
+                    if (s >= to) break;
+                    var endCal = occ.Period.EffectiveEndTime;
+                    var e = endCal != null ? ToLocal(endCal, tz) : s;
+                    if (!occ.Period.StartTime.HasTime && e <= s) e = s.AddDays(1);
+                    if (e < s) e = s;
+                    if (!(e > from || (e == s && s >= from))) continue;
+                    var rid = src.RecurrenceId != null ? ToLocal(src.RecurrenceId, tz) : s;
+                    outList.Add(Make(src, objUrl, etag, calendarUrl, s, e) with
+                    {
+                        Id = objUrl + "#" + (src.RecurrenceId ?? occ.Period.StartTime).AsUtc.ToString("yyyyMMdd'T'HHmmss"),
+                        Recurring = true,
+                        OccurrenceStart = rid,
+                    });
+                }
+            }
+            catch
+            {
+                // fehlerhaften Termin überspringen
+            }
+        }
+        return outList;
+    }
+
+    static CalEvent? Single(CalendarEvent ev, string url, string etag, string calendarUrl, TimeZoneInfo tz)
+    {
+        if (ev.DtStart == null) return null;
+        var s = ToLocal(ev.DtStart, tz);
+        DateTime e;
+        if (ev.DtEnd != null) e = ToLocal(ev.DtEnd, tz);
+        else if (ev.Duration is { } d) e = ToLocal(ev.DtStart.Add(d), tz);
+        else e = ev.DtStart.HasTime ? s : s.AddDays(1);
+        if (!ev.DtStart.HasTime && e <= s) e = s.AddDays(1);
+        if (e < s) e = s;
+        return Make(ev, url, etag, calendarUrl, s, e) with { Id = url, OccurrenceStart = s };
+    }
+
+    static CalEvent Make(CalendarEvent ev, string url, string etag, string calendarUrl, DateTime s, DateTime e)
+    {
+        var alarms = new List<int>();
+        foreach (var a in ev.Alarms)
+            if (a.Trigger is { IsRelative: true, Duration: { } d })
+                alarms.Add((int)Math.Round(-d.ToTimeSpanUnspecified().TotalMinutes));
+        int travel = 0;
+        var tp = ev.Properties.FirstOrDefault(p => p.Name.Equals("X-APPLE-TRAVEL-DURATION", StringComparison.OrdinalIgnoreCase));
+        if (tp?.Value?.ToString() is { } ts && Duration.Parse(ts) is { } td)
+            travel = (int)Math.Round(td.ToTimeSpanUnspecified().TotalMinutes);
+        static string? N(string? v) => string.IsNullOrWhiteSpace(v) ? null : v;
+        return new CalEvent
+        {
+            Id = url,
+            Url = url,
+            Etag = etag,
+            CalendarUrl = calendarUrl,
+            Title = string.IsNullOrWhiteSpace(ev.Summary) ? "(ohne Titel)" : ev.Summary.Trim(),
+            Start = s,
+            End = e,
+            AllDay = ev.DtStart is { HasTime: false },
+            Location = N(ev.Location),
+            Link = N(ev.Url?.ToString()),
+            Notes = N(ev.Description),
+            Alarms = alarms,
+            TravelMin = travel,
+        };
+    }
+}

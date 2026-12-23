@@ -19,7 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName | select(startswith("v"))'); do
             node scripts/notes.cjs "$tag" > notes.md
             gh release edit "$tag" --notes-file notes.md
           done

@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Tagwerk.Core/Tagwerk.Core.csproj" />
+  <Project Path="Tagwerk.Tests/Tagwerk.Tests.csproj" />
+  <Project Path="Tagwerk/Tagwerk.csproj" />
+</Solution>
