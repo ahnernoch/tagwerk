@@ -1,7 +1,7 @@
 # Tagwerk – iCloud & Google Calendar for Windows
 
 **A free, open-source desktop calendar app for Windows 10/11 with two-way sync for iCloud (Apple Calendar) and Google Calendar.**
-Use your iPhone calendar on your Windows PC – without Outlook or the iCloud for Windows app.
+Use your iPhone calendar on your Windows PC – including the **iCloud birthday calendar** – without Outlook or the iCloud for Windows app.
 No account, no cloud of its own, no tracking – Tagwerk talks directly to iCloud and Google via CalDAV.
 
 ![Week view](docs/bilder/woche.png)
@@ -21,7 +21,7 @@ Inspired by morgen.so and Notion Calendar, but an independent project.
   Fields like on the iPhone: title, location, all-day, start/end, travel time, repeat, calendar, invitees,
   two reminders, URL, notes
 - **Invitees** with suggestions from your iCloud contacts and previously invited addresses
-- **Birthdays** from your iCloud contacts („🎁 Name“, age in the notes)
+- **iCloud birthday calendar** from your contacts, like on the iPhone („🎁 Name“, age in the notes)
 - **Subscriptions** by link (webcal/https .ics), e.g. holidays or waste collection calendars
 - **Reminders** as Windows notifications
 - **Desktop widget** with upcoming events (movable, optionally always on top)
