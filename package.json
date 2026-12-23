@@ -1,0 +1,80 @@
+{
+  "name": "tagwerk",
+  "private": true,
+  "version": "1.6.2",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "start": "node server/index.ts",
+    "server": "node --watch server/index.ts",
+    "build:electron": "esbuild electron/main.ts --bundle --platform=node --format=cjs --external:electron --outfile=app-build/main.cjs && esbuild electron/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=app-build/preload.cjs",
+    "desktop": "npm run build && npm run build:electron && electron .",
+    "dist:win": "npm run build && npm run build:electron && electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "express": "^5.3.0",
+    "ical.js": "^2.2.1",
+    "oxlint": "^1.98.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resedit": "^2.0.3",
+    "tsdav": "^2.5.3",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5"
+  },
+  "main": "app-build/main.cjs",
+  "description": "Tagwerk – Kalender für iCloud",
+  "author": "Tagwerk",
+  "build": {
+    "appId": "de.tagwerk.kalender",
+    "productName": "Tagwerk",
+    "files": [
+      "app-build/**",
+      "dist/**",
+      "build-res/*.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-res/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Tagwerk-${version}-portable.exe"
+    },
+    "afterPack": "scripts/afterPack.cjs",
+    "extraResources": [
+      {
+        "from": "build-res/icon.ico",
+        "to": "icon.ico"
+      }
+    ]
+  }
+}

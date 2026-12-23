@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs><clipPath id="top"><rect x="22" y="40" width="172" height="44"/></clipPath></defs>
+  <g transform="translate(10 4)">
+    <rect x="50" y="68" width="172" height="160" rx="30" fill="#fbfaf8" stroke="#1b1b1b" stroke-width="11"/>
+    <rect x="36" y="54" width="172" height="160" rx="30" fill="#fbfaf8" stroke="#1b1b1b" stroke-width="11"/>
+    <rect x="22" y="40" width="172" height="160" rx="30" fill="#fbfaf8" stroke="#1b1b1b" stroke-width="11"/>
+    <rect x="22" y="40" width="172" height="160" rx="30" fill="#1b1b1b" clip-path="url(#top)"/>
+    <rect x="58" y="14" width="24" height="40" rx="12" fill="#1b1b1b"/>
+    <rect x="134" y="14" width="24" height="40" rx="12" fill="#1b1b1b"/>
+    <rect x="62" y="44" width="16" height="30" rx="8" fill="#fbfaf8"/>
+    <rect x="138" y="44" width="16" height="30" rx="8" fill="#fbfaf8"/>
+    <rect x="55" y="104" width="28" height="28" rx="6" fill="#1b1b1b"/><rect x="95" y="104" width="28" height="28" rx="6" fill="#1b1b1b"/><rect x="135" y="104" width="28" height="28" rx="6" fill="#1b1b1b"/><rect x="55" y="148" width="28" height="28" rx="6" fill="#1b1b1b"/><rect x="95" y="148" width="28" height="28" rx="6" fill="#1b1b1b"/><rect x="135" y="148" width="28" height="28" rx="6" fill="#1b1b1b"/>
+  </g>
+</svg>
