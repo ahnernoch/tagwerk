@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { t } from './i18n'
 import { DAY, fmtDay, fmtTime, HOUR, MIN, sameDay, snap } from './date'
 import { isoWeek } from './date'
 import { layoutBars } from './lanes'
@@ -154,7 +155,7 @@ export default function CalendarView({ days, state, onCreate, onCreateAllDay, on
   return (
     <div className="cal">
       <div className="cal-head" style={{ gridTemplateColumns: `52px repeat(${days.length}, 1fr)` }}>
-        <div className="kw cal-kw">{state.settings.weekNumbers ? 'KW ' + isoWeek(days[0]) : ''}</div>
+        <div className="kw cal-kw">{state.settings.weekNumbers ? t('KW') + ' ' + isoWeek(days[0]) : ''}</div>
         {days.map((d) => (
           <div key={d} className={'cal-dayname' + (sameDay(d, now) ? ' today' : '')}>
             {fmtDay(d)}
@@ -163,9 +164,9 @@ export default function CalendarView({ days, state, onCreate, onCreateAllDay, on
       </div>
       {(
         <div className="cal-allday" style={{ gridTemplateColumns: `52px repeat(${days.length}, 1fr)` }}>
-          <div className="cal-allday-label" style={{ gridRow: `1 / span ${allLanes}` }}>ganzt.</div>
+          <div className="cal-allday-label" style={{ gridRow: `1 / span ${allLanes}` }}>{t('ganzt.')}</div>
           {days.map((d, i) => (
-            <div key={d} className="cal-allday-col" style={{ gridColumn: i + 2, gridRow: `1 / span ${allLanes}` }} title="Doppelklick: ganztägiger Termin"
+            <div key={d} className="cal-allday-col" style={{ gridColumn: i + 2, gridRow: `1 / span ${allLanes}` }} title={t('Doppelklick: ganztägiger Termin')}
               onDoubleClick={() => onCreateAllDay(d)}
               onContextMenu={(e) => { e.preventDefault(); onContext(e.clientX, e.clientY, { day: d }) }} />
           ))}
@@ -253,7 +254,7 @@ export default function CalendarView({ days, state, onCreate, onCreateAllDay, on
                       ['--c' as string]: 'ev' in ghost && ghost.ev ? calMap.get(ghost.ev.calendarId)?.color : '#4f6bed',
                     }}
                   >
-                    <div className="ev-title">{'ev' in ghost && ghost.ev ? ghost.ev.title : 'Neu'}</div>
+                    <div className="ev-title">{'ev' in ghost && ghost.ev ? ghost.ev.title : t('Neu')}</div>
                     <div className="ev-time">{fmtTime(ghost.start)} – {fmtTime(ghost.end)}</div>
                   </div>
                 )}

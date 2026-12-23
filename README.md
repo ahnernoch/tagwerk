@@ -8,7 +8,7 @@ No account, no cloud of its own, no tracking – Tagwerk talks directly to iClou
 
 **[⬇ Download for Windows](https://github.com/ahnernoch/tagwerk/releases/latest)** – `Tagwerk-…-portable.exe`, no installation needed.
 
-> The app's interface is in German.
+> Interface in English and German – follows your Windows language, or choose it under ⚙ → General.
 
 Inspired by morgen.so and Notion Calendar, but an independent project.
 
@@ -46,7 +46,7 @@ Inspired by morgen.so and Notion Calendar, but an independent project.
 ## Setting up Google (once, about 5 minutes, free)
 Google only allows calendar access through an „OAuth client“. Big apps ship one that Google has reviewed; for Tagwerk,
 **everyone creates their own** in their own Google account. Nobody shares a Google project, and your data stays between
-you and Google. The steps, with direct links, are also in Tagwerk under ⚙ → Konten → ＋ Google.
+you and Google. The steps, with direct links, are also in Tagwerk under ⚙ → Accounts → ＋ Google.
 
 1. [Create a project](https://console.cloud.google.com/projectcreate) (e.g. „Tagwerk“).
 2. [Enable the CalDAV API](https://console.cloud.google.com/apis/library/caldav.googleapis.com).
@@ -60,7 +60,7 @@ you and Google. The steps, with direct links, are also in Tagwerk under ⚙ → 
 4. [Audience](https://console.cloud.google.com/auth/audience) → **Publish app** → Confirm.
    Without publishing („Testing“ mode) Google signs you out every 7 days. A Google review is not needed for personal use.
 5. [Create client](https://console.cloud.google.com/auth/clients/create): type **Desktop app** → **Download JSON**.
-6. In Tagwerk: ⚙ → Konten → **＋ Google** → choose the JSON file → **Mit Google anmelden**.
+6. In Tagwerk: ⚙ → Accounts → **＋ Google** → choose the JSON file → **Sign in with Google**.
    Google shows „Google hasn't verified this app“ → **Advanced → Go to Tagwerk** (it is your own app) → allow access.
 
 ## Privacy

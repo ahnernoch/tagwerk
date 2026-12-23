@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { lang, t } from './i18n'
 import { addDays, DAY, isoDate, startOfDay } from './date'
 import type { Attendee, CalEvent, Repeat, State } from './store'
 
@@ -49,10 +50,10 @@ const ALARMS_ALLDAY: [number, string][] = [
 
 /** Beschriftung für Werte, die am iPhone/anderswo anders gesetzt wurden */
 function customLabel(v: number) {
-  if (v < 0) return `${-v} Minuten danach`
-  if (v % 1440 === 0) return `${v / 1440} Tage vorher`
-  if (v % 60 === 0) return `${v / 60} Stunden vorher`
-  return `${v} Minuten vorher`
+  if (v < 0) return t('{n} Minuten danach', { n: -v })
+  if (v % 1440 === 0) return t('{n} Tage vorher', { n: v / 1440 })
+  if (v % 60 === 0) return t('{n} Stunden vorher', { n: v / 60 })
+  return t('{n} Minuten vorher', { n: v })
 }
 
 function AlarmSelect({ value, allDay, onChange, label }: { value: number | undefined; allDay: boolean; onChange: (v: number | undefined) => void; label: string }) {
@@ -60,10 +61,10 @@ function AlarmSelect({ value, allDay, onChange, label }: { value: number | undef
   const opts = value === undefined || list.some(([v]) => v === value) ? list : [...list, [value, customLabel(value)] as [number, string]]
   return (
     <label className="f-row">
-      <span>{label}</span>
+      <span>{t(label)}</span>
       <select value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : +e.target.value)}>
-        <option value="">Ohne</option>
-        {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        <option value="">{t('Ohne')}</option>
+        {opts.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
       </select>
     </label>
   )
@@ -160,8 +161,8 @@ export function EventDialog({
   const save = (e?: React.FormEvent) => {
     e?.preventDefault()
     if (readOnly) return onClose()
-    if (d.end <= d.start) return alert('Das Ende muss nach dem Beginn liegen.')
-    onSave({ ...d, title: d.title.trim() || 'Neues Ereignis' })
+    if (d.end <= d.start) return alert(t('Das Ende muss nach dem Beginn liegen.'))
+    onSave({ ...d, title: d.title.trim() || t('Neues Ereignis') })
   }
 
   return (
@@ -169,32 +170,32 @@ export function EventDialog({
       <form className="sheet" onSubmit={save}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <div className="sheet-head">
-          <b>{isNew ? 'Neuer Termin' : readOnly ? 'Ereignis' : 'Bearbeiten'}</b>
-          <button type="button" className="icon-btn" onClick={onClose} title="Schließen (Esc)">✕</button>
+          <b>{t(isNew ? 'Neuer Termin' : readOnly ? 'Ereignis' : 'Bearbeiten')}</b>
+          <button type="button" className="icon-btn" onClick={onClose} title={t('Schließen (Esc)')}>✕</button>
         </div>
         <div className="sheet-body">
-          {readOnly && <div className="hint">{cal?.kind === 'birthdays' ? 'Aus deinen iCloud-Kontakten – Geburtstage änderst du in den Kontakten.' : 'Abonnierter Kalender – nur zum Ansehen.'}</div>}
-          {series && <div className="hint">Wiederkehrendes Ereignis: Änderungen gelten für <b>alle</b> Termine der Serie.</div>}
+          {readOnly && <div className="hint">{t(cal?.kind === 'birthdays' ? 'Aus deinen iCloud-Kontakten – Geburtstage änderst du in den Kontakten.' : 'Abonnierter Kalender – nur zum Ansehen.')}</div>}
+          {series && <div className="hint">{t('Wiederkehrendes Ereignis: Änderungen gelten für alle Termine der Serie.')}</div>}
           <fieldset disabled={readOnly}>
             <div className="group">
-              <input autoFocus={isNew} className="f-title" value={d.title} placeholder="Titel" onChange={(e) => set({ title: e.target.value })} />
-              {(!readOnly || d.location) && <input value={d.location ?? ''} placeholder="Standort oder Videoanruf" onChange={(e) => set({ location: e.target.value })} />}
+              <input autoFocus={isNew} className="f-title" value={d.title} placeholder={t('Titel')} onChange={(e) => set({ title: e.target.value })} />
+              {(!readOnly || d.location) && <input value={d.location ?? ''} placeholder={t('Standort oder Videoanruf')} onChange={(e) => set({ location: e.target.value })} />}
             </div>
 
             <div className="group">
               <label className="f-row">
-                <span>Ganztägig</span>
+                <span>{t('Ganztägig')}</span>
                 <input type="checkbox" className="switch" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
               </label>
               <div className="f-row">
-                <span>Beginn</span>
+                <span>{t('Beginn')}</span>
                 <span className="f-dt">
                   <input type="date" value={isoDate(d.start)} onChange={(e) => setStartDate(e.target.value)} />
                   {!allDay && <input type="time" value={timeStr(d.start)} onChange={(e) => setStartTime(e.target.value)} />}
                 </span>
               </div>
               <div className="f-row">
-                <span>Ende</span>
+                <span>{t('Ende')}</span>
                 <span className="f-dt">
                   <input type="date" value={isoDate(lastDay)} onChange={(e) => setEndDate(e.target.value)} />
                   {!allDay && <input type="time" value={timeStr(d.end)} onChange={(e) => setEndTime(e.target.value)} />}
@@ -202,9 +203,9 @@ export function EventDialog({
               </div>
               {!allDay && (
                 <label className="f-row">
-                  <span>Wegzeit</span>
+                  <span>{t('Wegzeit')}</span>
                   <select value={d.travelMin ?? 0} onChange={(e) => set({ travelMin: +e.target.value })}>
-                    {TRAVEL.map(([m, l]) => <option key={m} value={m}>{l}</option>)}
+                    {TRAVEL.map(([m, l]) => <option key={m} value={m}>{t(l)}</option>)}
                   </select>
                 </label>
               )}
@@ -212,20 +213,20 @@ export function EventDialog({
 
             <div className="group">
               <label className="f-row">
-                <span>Wiederholen</span>
+                <span>{t('Wiederholen')}</span>
                 <select value={d.repeat ?? 'none'} onChange={(e) => set({ repeat: e.target.value as Repeat })}>
-                  {d.repeat === 'custom' && <option value="custom">Benutzerdefiniert (unverändert)</option>}
-                  {REPEATS.map(([r, l]) => <option key={r} value={r}>{l}</option>)}
+                  {d.repeat === 'custom' && <option value="custom">{t('Benutzerdefiniert (unverändert)')}</option>}
+                  {REPEATS.map(([r, l]) => <option key={r} value={r}>{t(l)}</option>)}
                 </select>
               </label>
               {d.repeat && d.repeat !== 'none' && d.repeat !== 'custom' && (!readOnly || d.repeatUntil) && (
                 <div className="f-row">
-                  <span>Wiederholung endet</span>
+                  <span>{t('Wiederholung endet')}</span>
                   <span className="f-dt">
                     <select value={d.repeatUntil ? 'date' : 'never'}
                       onChange={(e) => set({ repeatUntil: e.target.value === 'date' ? isoDate(addDays(d.start, 30)) : undefined })}>
-                      <option value="never">Nie</option>
-                      <option value="date">Am Datum</option>
+                      <option value="never">{t('Nie')}</option>
+                      <option value="date">{t('Am Datum')}</option>
                     </select>
                     {d.repeatUntil && <input type="date" value={d.repeatUntil} min={isoDate(d.start)} onChange={(e) => set({ repeatUntil: e.target.value || undefined })} />}
                   </span>
@@ -235,7 +236,7 @@ export function EventDialog({
 
             <div className="group">
               <label className="f-row">
-                <span>Kalender</span>
+                <span>{lang === 'en' ? 'Calendar' : 'Kalender'}</span>
                 <span className="f-dt">
                   <span className="dot" style={{ background: cal?.color }} />
                   {readOnly ? (
@@ -248,13 +249,13 @@ export function EventDialog({
                 </span>
               </label>
               {(!readOnly || guests.length > 0) && <div className="f-col">
-                <span>Eingeladene</span>
-                {d.organizer && !orgIsMe && <div className="hint">Organisiert von {d.organizer}</div>}
+                <span>{t('Eingeladene')}</span>
+                {d.organizer && !orgIsMe && <div className="hint">{t('Organisiert von {x}', { x: d.organizer })}</div>}
                 {guests.map((a) => (
                   <div key={a.email} className="guest">
                     <span className="guest-av">{(a.name ?? a.email)[0].toUpperCase()}</span>
                     <span className="guest-name">{a.name ? `${a.name} <${a.email}>` : a.email}</span>
-                    <span className={'guest-st ' + (a.status ?? '')}>{STATUS[a.status ?? 'needs-action'] ?? a.status}</span>
+                    <span className={'guest-st ' + (a.status ?? '')}>{t(STATUS[a.status ?? 'needs-action'] ?? a.status ?? '')}</span>
                     {orgIsMe && !readOnly && (
                       <button type="button" className="link" onClick={() => set({ attendees: (d.attendees ?? []).filter((x) => x.email !== a.email) })}>✕</button>
                     )}
@@ -262,7 +263,7 @@ export function EventDialog({
                 ))}
                 {orgIsMe && !readOnly && (
                   <div className="guest-add">
-                    <input value={guest} placeholder="Name oder E-Mail-Adresse"
+                    <input value={guest} placeholder={t('Name oder E-Mail-Adresse')}
                       onChange={(e) => { setGuest(e.target.value); setHi(0) }}
                       onKeyDown={(e) => {
                         if (e.key === 'ArrowDown' && sugg.length) { e.preventDefault(); setHi((hi + 1) % sugg.length) }
@@ -270,7 +271,7 @@ export function EventDialog({
                         if (e.key === 'Escape' && sugg.length) { e.preventDefault(); e.stopPropagation(); setGuest('') }
                         if (e.key === 'Enter') { e.preventDefault(); if (sugg[hi]) pick(sugg[hi]); else addGuest() }
                       }} />
-                    <button type="button" onClick={addGuest} disabled={!guest.trim()}>Einladen</button>
+                    <button type="button" onClick={addGuest} disabled={!guest.trim()}>{t('Einladen')}</button>
                     {sugg.length > 0 && (
                       <div className="guest-sugg">
                         {sugg.map((p, i) => (
@@ -294,22 +295,22 @@ export function EventDialog({
 
             {(!readOnly || d.link || d.notes) && <div className="group">
               {(!readOnly || d.link) && <input type="url" value={d.link ?? ''} placeholder="URL" onChange={(e) => set({ link: e.target.value })} />}
-              {(!readOnly || d.notes) && <textarea rows={readOnly ? 2 : 4} value={d.notes ?? ''} placeholder="Notizen" onChange={(e) => set({ notes: e.target.value })} />}
+              {(!readOnly || d.notes) && <textarea rows={readOnly ? 2 : 4} value={(lang === 'en' && cal?.kind === 'birthdays' ? (d.notes ?? '').replace(/wird (\d+) \(geboren ([^)]*)\)/, 'turns $1 (born $2)') : d.notes) ?? ''} placeholder={t('Notizen')} onChange={(e) => set({ notes: e.target.value })} />}
             </div>}
           </fieldset>
           {d.link && /^https?:\/\//.test(d.link) && (
-            <a className="open-link" href={d.link} target="_blank" rel="noreferrer">Link öffnen ↗</a>
+            <a className="open-link" href={d.link} target="_blank" rel="noreferrer">{t('Link öffnen ↗')}</a>
           )}
           {!isNew && !readOnly && (
             <button type="button" className="group delete"
-              onClick={() => confirm(series ? 'Alle Termine dieser Serie löschen?' : 'Diesen Termin löschen?') && onDelete(ev)}>
-              {series ? 'Serie löschen' : 'Ereignis löschen'}
+              onClick={() => confirm(t(series ? 'Alle Termine dieser Serie löschen?' : 'Diesen Termin löschen?')) && onDelete(ev)}>
+              {t(series ? 'Serie löschen' : 'Ereignis löschen')}
             </button>
           )}
         </div>
         <div className="sheet-foot">
-          <button type="button" onClick={onClose}>{readOnly ? 'Schließen' : 'Abbrechen'}</button>
-          {!readOnly && <button className="btn-primary">{isNew ? 'Hinzufügen' : 'Speichern'}</button>}
+          <button type="button" onClick={onClose}>{t(readOnly ? 'Schließen' : 'Abbrechen')}</button>
+          {!readOnly && <button className="btn-primary">{t(isNew ? 'Hinzufügen' : 'Speichern')}</button>}
         </div>
       </form>
     </aside>

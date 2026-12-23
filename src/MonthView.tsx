@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { addDays, fmtTime, isoWeek, sameDay, startOfDay, startOfWeek } from './date'
+import { LOCALE, t } from './i18n'
+import { addDays, fmtTime, isoWeek, sameDay, startOfDay, startOfWeek, weekdays } from './date'
 import { layoutBars } from './lanes'
 import type { CalEvent, State } from './store'
 import type { Ctx } from './CalendarView'
@@ -95,7 +96,7 @@ export default function MonthView({ cursor, state, onOpen, onNew, onDay, onMove,
   return (
     <div className={'month' + (drag?.moved ? ' is-drag' : '')} onWheel={onWheel}>
       <div className="month-head">
-        {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => <div key={d}>{d}</div>)}
+        {weekdays().map((d) => <div key={d}>{d}</div>)}
       </div>
       <div className="month-grid" ref={gridRef}>
         {weeks.map((wk) => {
@@ -114,9 +115,9 @@ export default function MonthView({ cursor, state, onOpen, onNew, onDay, onMove,
                   onDoubleClick={() => onNew(day)}
                   onContextMenu={(e) => { e.preventDefault(); onContext(e.clientX, e.clientY, { day }) }}
                 >
-                  {state.settings.weekNumbers && new Date(day).getDay() === 1 && <span className="kw m-kw">KW {isoWeek(day)}</span>}
+                  {state.settings.weekNumbers && new Date(day).getDay() === 1 && <span className="kw m-kw">{t('KW')} {isoWeek(day)}</span>}
                   <button className={'m-num' + (sameDay(day, now) ? ' today' : '')} onClick={() => onDay(day)}>
-                    {new Date(day).getDate() === 1 ? new Date(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : new Date(day).getDate()}
+                    {new Date(day).getDate() === 1 ? new Date(day).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) : new Date(day).getDate()}
                   </button>
                 </div>
               ))}
@@ -153,7 +154,7 @@ export default function MonthView({ cursor, state, onOpen, onNew, onDay, onMove,
                 })}
                 {over && hidden.map((n, i) => n > 0 && (
                   <button key={'more' + i} className="m-more" style={{ gridColumn: i + 1, gridRow: maxLane + 1 }} onClick={() => onDay(wk[i])}>
-                    +{n} weitere
+                    {t('+{n} weitere', { n })}
                   </button>
                 ))}
                 {ghost && ghostBar && (

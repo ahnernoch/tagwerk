@@ -7,6 +7,7 @@ import Sidebar from './Sidebar'
 import { addDays, DAY, fmtLong, fmtMonth, fmtTime, HOUR, snap, startOfDay, startOfWeek } from './date'
 import { desktop } from './desktop'
 import { uid, useStore, type CalEvent, type State } from './store'
+import { t, tErr } from './i18n'
 import { ICAL_PREFIX, isRemoteCal, useICloud } from './sync'
 
 type View = 'day' | '3day' | 'week' | 'month'
@@ -49,7 +50,8 @@ export default function App() {
       for (const rc of ic.calendars) {
         const id = ICAL_PREFIX + rc.url
         const i = kept.findIndex((c) => c.id === id)
-        const info = { name: kept[i]?.nameOverride || rc.name, remoteName: rc.name, readOnly: rc.readOnly, account: rc.account, kind: rc.kind }
+        const rn = rc.kind === 'birthdays' ? t(rc.name) : rc.name
+        const info = { name: kept[i]?.nameOverride || rn, remoteName: rn, readOnly: rc.readOnly, account: rc.account, kind: rc.kind }
         if (i < 0) kept.push({ id, visible: true, color: rc.color, ...info })
         else kept[i] = { ...kept[i], ...info, color: kept[i].colorOverride ?? rc.color }
       }
@@ -92,10 +94,10 @@ export default function App() {
 
   const merged: State = useMemo(() => ({ ...state, events: ic.events }), [state, ic.events])
   const mine = useMemo(() => ic.status.accounts.map((a) => a.label.toLowerCase()), [ic.status.accounts])
-  const fail = (e: unknown) => setToast('Nicht gespeichert: ' + (e as Error).message)
+  const fail = (e: unknown) => setToast(t('Nicht gespeichert: ') + tErr((e as Error).message))
 
   const saveEvent = (ev: CalEvent, isNew: boolean) => {
-    if (!isRemoteCal(ev.calendarId)) return setToast('Bitte zuerst links ein Konto verbinden.')
+    if (!isRemoteCal(ev.calendarId)) return setToast(t('Bitte zuerst links ein Konto verbinden.'))
     const prev = merged.events.find((e) => e.id === ev.id)
     if (isNew || !prev?.remote) return ic.create({ ...ev, id: uid() }).catch(fail)
     if (prev.calendarId !== ev.calendarId) {
@@ -122,7 +124,7 @@ export default function App() {
   const duplicate = (ev: CalEvent) => {
     if (!isRemoteCal(ev.calendarId) || state.calendars.find((c) => c.id === ev.calendarId)?.readOnly)
       return openNew(ev.start, ev.end, ev.allDay)
-    edit({ isNew: true, ev: { ...ev, id: 'new', title: ev.title + ' (Kopie)', remote: undefined, repeat: 'none', attendees: [], organizer: undefined } })
+    edit({ isNew: true, ev: { ...ev, id: 'new', title: ev.title + t(' (Kopie)'), remote: undefined, repeat: 'none', attendees: [], organizer: undefined } })
   }
   const showContext = (x: number, y: number, what: Ctx) => {
     let items: { label: string; act: () => void; danger?: boolean }[]
@@ -130,24 +132,24 @@ export default function App() {
       const ev = what.ev
       const ro = !!state.calendars.find((c) => c.id === ev.calendarId)?.readOnly
       items = [
-        { label: 'Öffnen', act: () => edit({ ev, isNew: false }) },
-        ...(ro ? [] : [{ label: 'Duplizieren', act: () => duplicate(ev) }]),
+        { label: t('Öffnen'), act: () => edit({ ev, isNew: false }) },
+        ...(ro ? [] : [{ label: t('Duplizieren'), act: () => duplicate(ev) }]),
         ...(ro ? [] : [{
-          label: ev.remote?.recurring ? 'Serie löschen' : 'Löschen',
+          label: ev.remote?.recurring ? t('Serie löschen') : t('Löschen'),
           danger: true,
-          act: () => confirm(ev.remote?.recurring ? `Alle Termine der Serie „${ev.title}“ löschen?` : `„${ev.title}“ löschen?`) &&
-            ic.remove(ev).catch((e) => setToast('Nicht gelöscht: ' + e.message)),
+          act: () => confirm(ev.remote?.recurring ? t('Alle Termine der Serie „{x}“ löschen?', { x: ev.title }) : t('„{x}“ löschen?', { x: ev.title })) &&
+            ic.remove(ev).catch((e) => setToast(t('Nicht gelöscht: ') + tErr(e.message))),
         }]),
       ]
     } else if ('time' in what) {
       items = [
-        { label: `Neuer Termin um ${fmtTime(what.time)}`, act: () => openNew(what.time, what.time + HOUR) },
-        { label: 'Ganztägiger Termin', act: () => openNew(startOfDay(what.time), startOfDay(what.time) + DAY, true) },
+        { label: t('Neuer Termin um {x}', { x: fmtTime(what.time) }), act: () => openNew(what.time, what.time + HOUR) },
+        { label: t('Ganztägiger Termin'), act: () => openNew(startOfDay(what.time), startOfDay(what.time) + DAY, true) },
       ]
     } else {
       items = [
-        { label: 'Ganztägiger Termin', act: () => openNew(what.day, what.day + DAY, true) },
-        { label: 'Neuer Termin um 09:00', act: () => openNew(what.day + 9 * HOUR, what.day + 10 * HOUR) },
+        { label: t('Ganztägiger Termin'), act: () => openNew(what.day, what.day + DAY, true) },
+        { label: t('Neuer Termin um {x}', { x: fmtTime(what.day + 9 * HOUR) }), act: () => openNew(what.day + 9 * HOUR, what.day + 10 * HOUR) },
       ]
     }
     // im Fenster halten
@@ -211,25 +213,25 @@ export default function App() {
         <header className="top">
           <button className="mob" onClick={() => setPanel(panel === 'side' ? 'none' : 'side')}>☰</button>
           <div className="nav">
-            <button onClick={() => go(-1)} title="Zurück (←)">‹</button>
-            <button onClick={() => go(1)} title="Weiter (→)">›</button>
+            <button onClick={() => go(-1)} title={t('Zurück (←)')}>‹</button>
+            <button onClick={() => go(1)} title={t('Weiter (→)')}>›</button>
           </div>
           <h1>{title}</h1>
           <span style={{ flex: 1 }} />
           {ic.status.state === 'syncing' ? (
-            <span className="spinner" title="Abgleich läuft" />
+            <span className="spinner" title={t('Abgleich läuft')} />
           ) : ic.status.configured ? (
             <button className={'icon-btn' + (ic.status.state === 'error' ? ' err' : '')} onClick={() => ic.refresh(true)}
-              title={ic.status.state === 'error' ? 'Fehler: ' + ic.status.error : 'Synchron – jetzt abgleichen (R)'}>⟳</button>
+              title={ic.status.state === 'error' ? t('Fehler: ') + tErr(ic.status.error ?? '') : t('Synchron – jetzt abgleichen (R)')}>⟳</button>
           ) : null}
           <div className="seg">
             {(['day', '3day', 'week', 'month'] as View[]).map((v) => (
               <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
-                {{ day: 'Tag', '3day': '3 Tage', week: 'Woche', month: 'Monat' }[v]}
+                {t({ day: 'Tag', '3day': '3 Tage', week: 'Woche', month: 'Monat' }[v])}
               </button>
             ))}
           </div>
-          <button className="icon-btn" onClick={() => setSettings('konten')} title="Einstellungen">⚙</button>
+          <button className="icon-btn" onClick={() => setSettings('konten')} title={t('Einstellungen')}>⚙</button>
         </header>
         {view === 'month' ? (
           <MonthView
@@ -267,7 +269,7 @@ export default function App() {
           mine={mine}
           onClose={closeEditor}
           onSave={(ev) => { rememberGuests((ev.attendees ?? []).filter((a) => !mine.includes(a.email.toLowerCase()))); saveEvent(ev, editing.isNew); closeEditor() }}
-          onDelete={(ev) => { ic.remove(ev).catch((e) => setToast('Nicht gelöscht: ' + e.message)); closeEditor() }}
+          onDelete={(ev) => { ic.remove(ev).catch((e) => setToast(t('Nicht gelöscht: ') + tErr(e.message))); closeEditor() }}
         />
       )}
       {settings && (

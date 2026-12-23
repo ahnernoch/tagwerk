@@ -42,6 +42,10 @@ type Prefs = {
   theme?: 'system' | 'light' | 'dark'
   /** beim Windows-Start nur das Widget zeigen (Fenster bleibt zu) */
   startHidden?: boolean
+  /** Sprache der Oberfläche: auto = wie Windows */
+  lang?: 'auto' | 'de' | 'en'
+  /** fester Port: die Oberfläche speichert Farben, Namen usw. pro Adresse – bei wechselndem Port gingen sie verloren */
+  port?: number
 }
 let prefs: Prefs = { remindMin: 10, widget: true, widgetOnTop: false, startHidden: true }
 try {
@@ -50,6 +54,10 @@ try {
   /* erste Nutzung */
 }
 const savePrefs = () => writeFileSync(userFile('prefs.json'), JSON.stringify(prefs, null, 2))
+// Sprache für Infobereich-Menü und Benachrichtigungen (die Oberfläche selbst regelt das in src/i18n.ts)
+const en = () => (prefs.lang && prefs.lang !== 'auto' ? prefs.lang === 'en' : !app.getLocale().toLowerCase().startsWith('de'))
+const L = (de: string, english: string) => (en() ? english : de)
+const loc = () => (en() ? 'en-GB' : 'de-DE')
 
 let baseUrl = ''
 let token = ''
@@ -130,7 +138,7 @@ function showWidget() {
     resizable: true,
     skipTaskbar: true,
     alwaysOnTop: prefs.widgetOnTop,
-    title: 'Tagwerk – Nächste Termine',
+    title: 'Tagwerk',
     icon: res('icon-256.png'),
     show: false,
     webPreferences: webPreferences(),
@@ -173,7 +181,7 @@ async function fetchUpcoming() {
     const g = st.accounts?.find((a: { kind: string; error?: string }) => a.kind === 'google' && /GOOGLE_RELOGIN/.test(a.error ?? ''))
     if (g && Notification.isSupported() && Date.now() - reloginNotified > 20 * 3600_000) {
       reloginNotified = Date.now()
-      const n = new Notification({ title: 'Google-Kalender neu anmelden', body: `${g.label}: Anmeldung abgelaufen – klicken und „Mit Google neu anmelden“.`, icon: res('icon-256.png') })
+      const n = new Notification({ title: L('Google-Kalender neu anmelden', 'Sign in to Google Calendar again'), body: L(`${g.label}: Anmeldung abgelaufen – klicken und „Mit Google neu anmelden“.`, `${g.label}: sign-in expired – click and choose „Sign in with Google again“.`), icon: res('icon-256.png') })
       n.on('click', () => showMain())
       n.show()
     }
@@ -196,15 +204,15 @@ function checkReminders() {
       // fällig und höchstens 5 min verpasst (z. B. PC kurz im Standby)
       if (now >= at && now < at + 5 * 60_000 && !notified.has(key)) {
         notified.add(key)
-        const time = new Date(e.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        const time = new Date(e.start).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })
         const mins = Math.round((e.start - now) / 60_000)
         const when = e.allDay
-          ? new Date(e.start).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + ' (ganztägig)'
+          ? new Date(e.start).toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' }) + L(' (ganztägig)', ' (all day)')
           : mins > 90
-            ? new Date(e.start).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time
+            ? new Date(e.start).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time
             : mins > 0
-              ? `um ${time} (in ${mins} min)`
-              : `jetzt (${time})`
+              ? L(`um ${time} (in ${mins} min)`, `at ${time} (in ${mins} min)`)
+              : L(`jetzt (${time})`, `now (${time})`)
         const n = new Notification({
           title: e.title,
           body: when + (e.location ? '\n📍 ' + e.location : ''),
@@ -226,7 +234,7 @@ const dayIcon = (small = false) => nativeImage.createFromPath(res(small ? 'icon-
 function buildTray() {
   if (!tray) {
     tray = new Tray(dayIcon(true))
-    tray.setToolTip('Tagwerk – Kalender')
+    tray.setToolTip('Tagwerk')
     tray.on('click', () => showMain())
   }
   const remind = (m: number) => () => {
@@ -237,10 +245,10 @@ function buildTray() {
   const login = autostart()
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Kalender öffnen', click: () => showMain() },
-      { label: 'Widget anzeigen', type: 'checkbox', checked: prefs.widget, click: (i) => setWidget(i.checked) },
+      { label: L('Kalender öffnen', 'Open calendar'), click: () => showMain() },
+      { label: L('Widget anzeigen', 'Show widget'), type: 'checkbox', checked: prefs.widget, click: (i) => setWidget(i.checked) },
       {
-        label: 'Widget immer im Vordergrund',
+        label: L('Widget immer im Vordergrund', 'Widget always on top'),
         type: 'checkbox',
         checked: prefs.widgetOnTop,
         click: (i) => {
@@ -250,22 +258,22 @@ function buildTray() {
         },
       },
       {
-        label: 'Standard-Erinnerung (Termine ohne Hinweis)',
+        label: L('Standard-Erinnerung (Termine ohne eigene Erinnerung)', 'Default reminder (events without a reminder)'),
         submenu: [0, 5, 10, 15, 30, 60].map((m) => ({
-          label: m ? `${m} min vorher` : 'Aus',
+          label: m ? L(`${m} min vorher`, `${m} min before`) : L('Aus', 'Off'),
           type: 'radio' as const,
           checked: prefs.remindMin === m,
           click: remind(m),
         })),
       },
       {
-        label: 'Mit Windows starten',
+        label: L('Mit Windows starten', 'Start with Windows'),
         type: 'checkbox',
         checked: login,
         click: (i) => setAutostart(i.checked),
       },
       { type: 'separator' },
-      { label: 'Beenden', click: () => { quitting = true; app.quit() } },
+      { label: L('Beenden', 'Quit'), click: () => { quitting = true; app.quit() } },
     ]),
   )
 }
@@ -290,7 +298,12 @@ ipcMain.handle('prefs-get', (): DesktopPrefs => ({
   widgetOnTop: prefs.widgetOnTop,
   remindMin: prefs.remindMin,
 }))
-ipcMain.handle('prefs-set', (_e, k: keyof DesktopPrefs, v: boolean | number) => {
+ipcMain.handle('prefs-set', (_e, k: keyof DesktopPrefs | 'lang', v: boolean | number | string) => {
+  if (k === 'lang') {
+    prefs.lang = v === 'de' || v === 'en' ? v : 'auto'
+    savePrefs()
+    widget?.webContents.reload()
+  }
   if (k === 'autostart') setAutostart(!!v)
   if (k === 'startHidden') {
     const was = autostart()
@@ -380,9 +393,15 @@ app.whenReady().then(async () => {
     },
     path.join(__dirname, '..', 'dist'),
     token,
-  ).listen(0, '127.0.0.1')
-  await new Promise((r) => server.once('listening', r))
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+  )
+  const listen = (port: number) => new Promise<number>((ok, fail) => {
+    const s = server.listen(port, '127.0.0.1')
+    s.once('listening', () => ok((s.address() as AddressInfo).port))
+    s.once('error', fail)
+  })
+  const port = await listen(prefs.port ?? 0).catch(() => listen(0))
+  if (prefs.port !== port) { prefs.port = port; savePrefs() }
+  baseUrl = `http://127.0.0.1:${port}/`
   await session.defaultSession.cookies.set({ url: baseUrl, name: 'tk', value: token, httpOnly: true, sameSite: 'strict', expirationDate: Date.now() / 1000 + 10 * 365 * 86400 })
 
   Menu.setApplicationMenu(null)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { addDays, DAY, fmtTime, startOfDay } from './date'
 import { desktop } from './desktop'
+import { LOCALE, t } from './i18n'
 
 type Ev = { id: string; title: string; start: number; end: number; allDay: boolean; calendarUrl: string }
 type Cal = { url: string; name: string; color: string }
@@ -15,10 +16,10 @@ function localCalendars(): LocalCal[] {
 }
 
 function rel(start: number, end: number, now: number) {
-  if (start <= now && end > now) return 'jetzt'
+  if (start <= now && end > now) return t('jetzt')
   const m = Math.round((start - now) / 60000)
-  if (m < 60) return `in ${m} min`
-  if (m < 180) return `in ${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`
+  if (m < 60) return t('in {x}', { x: m + ' min' })
+  if (m < 180) return t('in {x}', { x: `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}` })
   return ''
 }
 
@@ -53,7 +54,7 @@ export default function Widget() {
     const load = async () => {
       try {
         const st = await (await fetch('/api/status')).json()
-        if (!st.configured) return setErr('Im Kalender unter ⚙ ein Konto verbinden')
+        if (!st.configured) return setErr(t('Im Kalender unter ⚙ ein Konto verbinden'))
         const c: Cal[] = await (await fetch('/api/calendars')).json()
         const from = startOfDay(Date.now()), to = addDays(from, 7)
         const evs: Ev[] = await (await fetch(`/api/events?from=${from}&to=${to}`)).json()
@@ -62,14 +63,14 @@ export default function Widget() {
         setEvents(evs)
         setErr('')
       } catch {
-        setErr('Keine Verbindung zu iCloud')
+        setErr(t('Keine Verbindung zu iCloud'))
       }
     }
     load()
     const i = setInterval(load, 120_000)
-    const t = setInterval(() => setNow(Date.now()), 30_000)
+    const tick = setInterval(() => setNow(Date.now()), 30_000)
     window.addEventListener('focus', load)
-    return () => { clearInterval(i); clearInterval(t); window.removeEventListener('focus', load) }
+    return () => { clearInterval(i); clearInterval(tick); window.removeEventListener('focus', load) }
   }, [])
 
   const local = localCalendars()
@@ -85,8 +86,8 @@ export default function Widget() {
   const groups: [string, Ev[]][] = []
   for (const e of upcoming) {
     const d = startOfDay(Math.max(e.start, today))
-    const label = d === today ? 'Heute' : d === today + DAY || d === addDays(today, 1) ? 'Morgen'
-      : new Date(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'short' })
+    const label = d === today ? t('Heute') : d === today + DAY || d === addDays(today, 1) ? t('Morgen')
+      : new Date(d).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'short' })
     const g = groups.find((x) => x[0] === label)
     if (g) g[1].push(e)
     else groups.push([label, [e]])
@@ -96,30 +97,30 @@ export default function Widget() {
     <div className="widget">
       <div className="w-head">
         <div>
-          <div className="w-day">{new Date(now).toLocaleDateString('de-DE', { weekday: 'long' })}</div>
-          <div className="w-date">{new Date(now).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</div>
+          <div className="w-day">{new Date(now).toLocaleDateString(LOCALE, { weekday: 'long' })}</div>
+          <div className="w-date">{new Date(now).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}</div>
         </div>
         <div className="w-btns">
-          <button onClick={() => desktop?.openMain()} title="Kalender öffnen">↗</button>
-          <button onClick={() => desktop?.hideWidget()} title="Widget ausblenden">✕</button>
+          <button onClick={() => desktop?.openMain()} title={t('Kalender öffnen')}>↗</button>
+          <button onClick={() => desktop?.hideWidget()} title={t('Widget ausblenden')}>✕</button>
         </div>
       </div>
       <div className="w-list" ref={list}>
         {err && <div className="w-empty">{err}</div>}
-        {!err && !groups.length && <div className="w-empty">Keine Termine in den nächsten 7 Tagen 🎉</div>}
+        {!err && !groups.length && <div className="w-empty">{t('Keine Termine in den nächsten 7 Tagen 🎉')}</div>}
         {groups.map(([label, evs]) => (
           <div key={label}>
             <div className="w-group" data-stop>{label}</div>
             {evs.map((e, i) => {
               const r = e.allDay ? '' : rel(e.start, e.end, now)
               return (
-                <div key={e.id} data-stop={i > 0 ? '' : undefined} className={'w-ev' + (r === 'jetzt' ? ' now' : '')} onClick={() => desktop?.openMain(e.start)}
+                <div key={e.id} data-stop={i > 0 ? '' : undefined} className={'w-ev' + (r === t('jetzt') ? ' now' : '')} onClick={() => desktop?.openMain(e.start)}
                   style={{ ['--c' as string]: override.get(e.calendarUrl) ?? cals.get(e.calendarUrl)?.color ?? '#3d5afe' }}>
                   <div className="w-bar" />
                   <div className="w-body">
                     <div className="w-title">{e.title}</div>
                     <div className="w-time">
-                      {e.allDay ? 'ganztägig' : `${fmtTime(e.start)} – ${fmtTime(e.end)}`}
+                      {e.allDay ? t('ganztägig') : `${fmtTime(e.start)} – ${fmtTime(e.end)}`}
                       {r && <span className="w-rel">{r}</span>}
                     </div>
                   </div>

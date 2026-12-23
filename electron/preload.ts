@@ -9,5 +9,5 @@ contextBridge.exposeInMainWorld('tagwerk', {
   setEditor: (open: boolean): Promise<boolean> => ipcRenderer.invoke('editor', open),
   onEditorUnlocked: (fn: () => void) => ipcRenderer.on('editor-unlocked', () => fn()),
   getPrefs: () => ipcRenderer.invoke('prefs-get'),
-  setPref: (k: string, v: boolean | number) => ipcRenderer.invoke('prefs-set', k, v),
+  setPref: (k: string, v: boolean | number | string) => ipcRenderer.invoke('prefs-set', k, v),
 })

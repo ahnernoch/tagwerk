@@ -1,4 +1,5 @@
-import { startOfDay, addDays, fmtMonth, isoWeek, sameDay, startOfWeek } from './date'
+import { startOfDay, addDays, fmtMonth, isoWeek, sameDay, startOfWeek, weekdays } from './date'
+import { t, tErr } from './i18n'
 import type { State } from './store'
 import type { useICloud } from './sync'
 
@@ -30,8 +31,8 @@ function MiniMonth({ cursor, setCursor, kw }: { cursor: number; setCursor: (t: n
         <button onClick={() => shift(1)}>›</button>
       </div>
       <div className={'mini-grid' + (kw ? ' with-kw' : '')}>
-        {kw && <span className="mini-wd mini-kw">KW</span>}
-        {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => <span key={d} className="mini-wd">{d}</span>)}
+        {kw && <span className="mini-wd mini-kw">{t('KW')}</span>}
+        {weekdays(true).map((d) => <span key={d} className="mini-wd">{d}</span>)}
         {cells.map((c, i) => [
           kw && i % 7 === 0 ? <span key={'kw' + c} className="mini-kw">{isoWeek(c)}</span> : null,
           <button
@@ -64,20 +65,20 @@ export default function Sidebar({ state, setState, cursor, setCursor, ic, onNew,
         <img className="logo" src="/favicon.svg" alt="" /> Tagwerk
       </div>
       <div className="side-btns">
-        <button className="btn-primary" onClick={onNew} title="Neuer Termin (N)">＋ Termin</button>
-        <button onClick={() => setCursor(startOfDay(Date.now()))} title="Heute (T)">Heute</button>
+        <button className="btn-primary" onClick={onNew} title={t('Neuer Termin (N)')}>{t('＋ Termin')}</button>
+        <button onClick={() => setCursor(startOfDay(Date.now()))} title={t('Heute (T)')}>{t('Heute')}</button>
       </div>
       <MiniMonth cursor={cursor} setCursor={setCursor} kw={!!state.settings.weekNumbers} />
 
       <div className="side-section">
         {!st.configured && (
-          <button className="connect" onClick={onConnect}>Kalender verbinden …</button>
+          <button className="connect" onClick={onConnect}>{t('Kalender verbinden …')}</button>
         )}
         {groups.map(([head, cals]) => (
           <div key={head} className="acc">
-            <div className="acc-head">{head}</div>
+            <div className="acc-head">{t(head)}</div>
             {cals.map((c) => (
-              <label key={c.id} className="cal-item" onDoubleClick={() => only(c.id)} title={(c.account && c.account !== 'Abos' ? c.account + ' · ' : '') + 'Doppelklick: nur diesen anzeigen'}>
+              <label key={c.id} className="cal-item" onDoubleClick={() => only(c.id)} title={(c.account && c.account !== 'Abos' ? c.account + ' · ' : '') + t('Doppelklick: nur diesen anzeigen')}>
                 <input type="checkbox" checked={c.visible} onChange={() => toggle(c.id)} style={{ accentColor: c.color }} />
                 <span className="dot" style={{ background: c.color }} />
                 <span className="cal-name">{c.name}</span>
@@ -85,14 +86,14 @@ export default function Sidebar({ state, setState, cursor, setCursor, ic, onNew,
             ))}
           </div>
         ))}
-        {state.calendars.some((c) => !c.visible) && <button className="ghost small-link" onClick={all}>alle anzeigen</button>}
+        {state.calendars.some((c) => !c.visible) && <button className="ghost small-link" onClick={all}>{t('alle anzeigen')}</button>}
         {st.accounts.some((a) => a.kind === 'google' && /GOOGLE_RELOGIN/.test(a.error ?? '')) ? (
           <div className="relogin">
-            <div className="hint">Google meldet Test-Apps alle 7 Tage ab.</div>
-            <button className="btn-primary" onClick={() => ic.loginGoogle().then(() => ic.refresh(true)).catch(() => {})}>Mit Google neu anmelden</button>
+            <div className="hint">{t('Google-Anmeldung abgelaufen. Bitte neu anmelden.')}</div>
+            <button className="btn-primary" onClick={() => ic.loginGoogle().then(() => ic.refresh(true)).catch(() => {})}>{t('Mit Google neu anmelden')}</button>
           </div>
         ) : (
-          st.state === 'error' && st.error && <div className="hint err">{st.error}</div>
+          st.state === 'error' && st.error && <div className="hint err">{tErr(st.error)}</div>
         )}
       </div>
     </aside>

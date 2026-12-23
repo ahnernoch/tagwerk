@@ -10,5 +10,5 @@ type Desktop = {
   getPrefs?: () => Promise<DesktopPrefs>
   setPref?: <K extends keyof DesktopPrefs>(k: K, v: DesktopPrefs[K]) => Promise<void>
 }
-export type DesktopPrefs = { autostart: boolean; startHidden: boolean; widget: boolean; widgetOnTop: boolean; remindMin: number }
+export type DesktopPrefs = { autostart: boolean; startHidden: boolean; widget: boolean; widgetOnTop: boolean; remindMin: number; lang?: string }
 export const desktop = (window as unknown as { tagwerk?: Desktop }).tagwerk
