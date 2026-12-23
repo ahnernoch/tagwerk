@@ -55,6 +55,18 @@ public sealed class UiPrefs
     public Dictionary<string, string> CalNames { get; set; } = new();
     public Dictionary<string, string> CalColors { get; set; } = new();
 
+    // ---------- Hintergrund (Phase 4) ----------
+    /// <summary>Standard-Hinweis in Minuten für Termine ohne eigene Hinweise (0 = aus).</summary>
+    public int RemindMin { get; set; } = 10;
+    public bool Widget { get; set; } = true;
+    public bool WidgetOnTop { get; set; }
+    public double? WidgetLeft { get; set; }
+    public double? WidgetTop { get; set; }
+    public double? WidgetWidth { get; set; }
+    public double? WidgetHeight { get; set; }
+    /// <summary>Beim Windows-Start nur das Widget zeigen (Fenster bleibt zu).</summary>
+    public bool StartHidden { get; set; } = true;
+
     static string PathOf => Paths.File("oberflaeche.json");
 
     public static UiPrefs Load()

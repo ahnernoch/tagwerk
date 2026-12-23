@@ -59,4 +59,15 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
     Korrigiert: 2. Erinnerung kam von iCloud (Standard-Hinweis) → jetzt VALARM ACTION:NONE wie das iPhone (prüfen!),
     🎁 als farbige Grafik (WPF kann keine Farb-Emojis), Fenster wird in einem Schritt breiter (Flackern), Sync-Anzeige nur Punkt + Text.
     Mini-Monat: Klick in der Monatsansicht auf einen Tag im selben Monat ändert sichtbar nichts (so gewollt, wie Electron).
-- [ ] Phase 4
+- [x] Phase 4 (2026-12-23, noch nicht auf dem PC getestet): läuft im Hintergrund weiter – Fenster schließen = ausblenden,
+  Beenden nur über das Infobereich-Menü; eine Instanz (zweiter Start holt das Fenster nach vorn), `--hidden` = nur Widget.
+  `App` hält Sync/Einstellungen gemeinsam, Hauptfenster wird erst beim ersten Öffnen erstellt (spart RAM beim Autostart).
+  `Background`: Termine heute…+8 Tage alle 3 min (und nach Standby/Änderungen), prüft alle 15 s die Hinweise (`Reminders` in Core:
+  eigene Hinweise, sonst Standard-Hinweis außer ganztägig, max. 5 min verspätet). 
+  `TrayIcon`: eigenes Shell_NotifyIcon ohne WinForms, Menü (Kalender öffnen, Widget an/Vordergrund, Standard-Hinweis Aus/5…60 min,
+  Mit Windows starten, Beim Start nur das Widget, Beenden); Benachrichtigungen als Balloon → Windows zeigt sie als normale Meldung, Klick öffnet den Termin.
+  Autostart: `HKCU\…\Run\Tagwerk-nativ` (Electron-Eintrag bleibt). `WidgetWindow`: rahmenlos, runde Ecken, Kopf zum Verschieben,
+  Rand für Größe, Lage gemerkt, nicht in Taskleiste/Alt+Tab, nächste Termine (`Agenda`, Heute/Morgen/Wochentag, „in 25 min“, laufende hervorgehoben),
+  Mausrad springt von Termin zu Termin, Klick öffnet den Termin. Menüs: Häkchen und Untermenüs. 39 Tests.
+  Offen: Google-Hinweis „neu anmelden“ (Phase 5). Electron-Version gleichzeitig laufen lassen = doppelte Hinweise.
+  - [ ] Auf dem PC testen

@@ -14,8 +14,9 @@ public enum ViewKind { Day, ThreeDay, Week, Month }
 public partial class MainWindow : Window
 {
     const double PanelWidth = 380;
-    readonly SyncService sync = new(new DpapiAccountStore(), new JsonSubStore());
-    readonly UiPrefs prefs = UiPrefs.Load();
+    readonly SyncService sync = App.Sync;
+    readonly UiPrefs prefs = App.Prefs;
+    DateTime lastRefresh;
     readonly HashSet<string> hidden;
     readonly Dictionary<DateTime, List<CalEvent>> cache = new();
     readonly HashSet<DateTime> stale = []; // veraltet: wird beim nächsten Anzeigen neu geladen, bis dahin alter Stand
@@ -57,7 +58,12 @@ public partial class MainWindow : Window
         Panel.Saved += SavePanel;
         Panel.Deleted += ev => { ClosePanel(); _ = DeleteEvent(ev); };
         toastTimer.Tick += (_, _) => { Toast.Visibility = Visibility.Collapsed; toastTimer.Stop(); };
-        timer.Tick += async (_, _) => await RefreshAll(quiet: true);
+        // im Hintergrund (Fenster zu) gleicht nur Background ab; beim Wiederöffnen nachholen
+        timer.Tick += async (_, _) => { if (IsVisible) await RefreshAll(quiet: true); };
+        IsVisibleChanged += async (_, _) =>
+        {
+            if (IsVisible && IsLoaded && DateTime.Now - lastRefresh > TimeSpan.FromMinutes(5)) await RefreshAll(quiet: true);
+        };
         Loaded += async (_, _) =>
         {
             Render();
@@ -66,19 +72,22 @@ public partial class MainWindow : Window
             timer.Start();
         };
         PreviewKeyDown += OnKey;
-        // Hell/Dunkel von Windows live übernehmen
-        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, e) =>
-        {
-            if (e.Category != Microsoft.Win32.UserPreferenceCategory.General) return;
-            Dispatcher.Invoke(() =>
-            {
-                var dark = Theme.SystemIsDark();
-                if (dark == Theme.Dark) return;
-                Theme.Apply(dark);
-                Render();
-                UpdateSidebar();
-            });
-        };
+    }
+
+    /// <summary>Windows hat zwischen Hell und Dunkel gewechselt (von App gemeldet).</summary>
+    public void ThemeChanged()
+    {
+        Theme.DarkTitleBar(this);
+        Render();
+        UpdateSidebar();
+    }
+
+    /// <summary>Von Widget oder Benachrichtigung: zum Tag springen und den Termin öffnen.</summary>
+    public void GoTo(CalEvent ev)
+    {
+        if (Panel.Visibility == Visibility.Visible) ClosePanel();
+        Go(ev.Start.Date);
+        OpenEvent(ev);
     }
 
     // ---------- Navigation ----------
@@ -180,6 +189,7 @@ public partial class MainWindow : Window
         try
         {
             await sync.LoadCalendarsAsync(force: !quiet);
+            lastRefresh = DateTime.Now;
             Invalidate();
             await LoadRange(quiet);
         }
@@ -445,6 +455,7 @@ public partial class MainWindow : Window
     {
         prefs.Hidden = [.. hidden];
         prefs.Save();
+        App.Bg.Redraw();
         UpdateSidebar();
         Render();
     }
@@ -465,6 +476,7 @@ public partial class MainWindow : Window
     {
         if (hex == null) prefs.CalColors.Remove(url); else prefs.CalColors[url] = hex;
         prefs.Save();
+        App.Bg.Redraw();
         UpdateSidebar();
         Render();
     }
@@ -508,6 +520,7 @@ public partial class MainWindow : Window
         var w = new LoginWindow(sync) { Owner = this };
         if (w.ShowDialog() != true) return;
         await RefreshAll();
+        App.DataChanged();
     }
 
     void Logout(Account a)
@@ -516,6 +529,7 @@ public partial class MainWindow : Window
                 "Tagwerk", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         sync.RemoveAccount(a.Id);
         cache.Clear();
+        App.DataChanged();
         ClosePanel();
         _ = RefreshAll();
         if (!sync.HasSources) { UpdateSidebar(); Render(); ShowErrors(); }
@@ -606,6 +620,7 @@ public partial class MainWindow : Window
         try { await op(); }
         catch (Exception ex) { ShowToast(fail + ex.Message); }
         Invalidate();
+        App.DataChanged();
         await LoadRange(quiet: true);
     }
 
@@ -793,12 +808,14 @@ public partial class MainWindow : Window
         var w = new SubWindow(sync) { Owner = this };
         if (w.ShowDialog() != true) return;
         await RefreshAll();
+        App.DataChanged();
     }
 
     void RemoveSub(Subscription sub)
     {
         if (MessageBox.Show(this, $"Abo „{sub.Name}“ entfernen?", "Tagwerk", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         sync.RemoveSubscription(sub.Id);
+        App.DataChanged();
         hidden.Remove(SyncService.SubPrefix + sub.Id);
         foreach (var k in cache.Keys.ToList()) cache[k] = cache[k].Where(x => x.CalendarUrl != SyncService.SubPrefix + sub.Id).ToList();
         UpdateSidebar();
@@ -845,6 +862,8 @@ public partial class MainWindow : Window
         prefs.Left = r.Left; prefs.Top = r.Top; prefs.Width = r.Width; prefs.Height = r.Height;
         prefs.Maximized = WindowState == WindowState.Maximized;
         prefs.Save();
+        // Schließen = in den Hintergrund (Hinweise und Widget laufen weiter); Beenden über das Infobereich-Menü
+        if (!App.Quitting) { e.Cancel = true; Hide(); return; }
         base.OnClosing(e);
     }
 }
