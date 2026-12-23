@@ -257,7 +257,7 @@ public sealed class WeekView : UserControl
         {
             var e = b.Item;
             var color = ColorOf(e);
-            var t = new TextBlock { Text = e.Title, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, VerticalAlignment = VerticalAlignment.Center }.Title(e.Title);
             var el = new Border
             {
                 Child = t, Height = 20, VerticalAlignment = VerticalAlignment.Top, Cursor = Cursors.Hand,
@@ -367,7 +367,7 @@ public sealed class WeekView : UserControl
         DateTime s = e.Start > day ? e.Start : day, en = e.End < day.AddDays(1) ? e.End : day.AddDays(1);
         double h = (en - s).TotalHours * HourPx;
         var content = new StackPanel();
-        content.Children.Add(new TextBlock { Text = e.Title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        content.Children.Add(new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }.Title(e.Title));
         if (h > 30)
         {
             var t = new TextBlock { Text = $"{e.Start:HH:mm} – {e.End:HH:mm}", FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -420,7 +420,7 @@ public sealed class WeekView : UserControl
         var color = ev != null ? ColorOf(ev) : Theme.Parse("#4f6bed");
         DateTime s = s0 > day ? s0 : day, en = e0 < day.AddDays(1) ? e0 : day.AddDays(1);
         var content = new StackPanel();
-        content.Children.Add(new TextBlock { Text = ev?.Title ?? "Neu", FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        content.Children.Add(new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }.Title(ev?.Title ?? "Neu"));
         var t = new TextBlock { Text = $"{s0:HH:mm} – {e0:HH:mm}", FontSize = 11 };
         t.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         content.Children.Add(t);

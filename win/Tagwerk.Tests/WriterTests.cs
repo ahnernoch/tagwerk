@@ -135,7 +135,9 @@ public class WriterTests
         var f = occ.ToFields() with { Repeat = Repeat.Monthly, RepeatUntil = new DateOnly(2026, 6, 30), Alarms = [] };
         var ics = IcsWriter.Apply(A, f, occ.ToFields(), occ.OccurrenceStart, Berlin, Now);
         Assert.Contains("RRULE:FREQ=MONTHLY;UNTIL=20260630T215959Z", ics);
-        Assert.DoesNotContain("VALARM", ics);
+        Assert.DoesNotContain("ACTION:DISPLAY", ics);
+        Assert.Contains("ACTION:NONE", ics);
+        Assert.Empty(Read(ics).First().Alarms);
         var l = Read(ics).Where(e => e.Title == "Jour fixe").ToList();
         Assert.Equal(new DateTime(2026, 6, 5, 9, 0, 0), l.Max(e => e.Start));
         Assert.All(l, e => Assert.Equal(new DateOnly(2026, 6, 30), e.RepeatUntil));
@@ -170,5 +172,15 @@ public class WriterTests
         var evs = Birthdays.Events(l, "bday:x", new DateTime(2027, 1, 1), new DateTime(2027, 12, 31));
         Assert.Contains(evs, e => e.Title == "🎁 Erika Muster" && e.Start == new DateTime(2027, 2, 28));
         Assert.Contains(evs, e => e.Notes == "wird 37 (geboren 28.2.1990)");
+    }
+
+    [Fact]
+    public void Hinweise_mit_Sperre_gegen_iCloud_Standard()
+    {
+        var f = new EventFields { Title = "X", Start = new(2026, 7, 1, 10, 0, 0), End = new(2026, 7, 1, 11, 0, 0), Alarms = [1440] };
+        var ics = IcsWriter.Create("u1", f);
+        Assert.Contains("ACTION:NONE", ics);
+        var e = Ics.Expand(ics, "/x.ics", "", "c", new(2026, 6, 1), new(2026, 8, 1)).Single();
+        Assert.Equal([1440], e.Alarms);
     }
 }

@@ -311,23 +311,19 @@ public partial class MainWindow : Window
 
     void Badge(string kind, string text)
     {
-        SyncText.Text = text;
-        (string bg, string fg) = kind switch
+        SyncBadge.Background = Brushes.Transparent;
+        SyncText.Inlines.Clear();
+        var dot = new System.Windows.Documents.Run("● ") { FontSize = 9 };
+        dot.Foreground = new SolidColorBrush(Theme.Parse(kind switch
         {
-            "ok" => (Theme.Dark ? "#1d3a2c" : "#dff5ea", Theme.Dark ? "#6fd3a3" : "#1d7a52"),
-            "error" => (Theme.Dark ? "#4a2328" : "#fde3e6", Theme.Dark ? "#ff8b98" : "#c22f40"),
-            _ => ("", ""),
-        };
-        if (kind == "syncing")
-        {
-            SyncBadge.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
-            SyncText.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
-        }
-        else
-        {
-            SyncBadge.Background = new SolidColorBrush(Theme.Parse(bg));
-            SyncText.Foreground = new SolidColorBrush(Theme.Parse(fg));
-        }
+            "ok" => Theme.Dark ? "#6fd3a3" : "#30a46c",
+            "error" => Theme.Dark ? "#ff8b98" : "#e5484d",
+            _ => Theme.Dark ? "#7088ff" : "#3d5afe",
+        }));
+        SyncText.Inlines.Add(dot);
+        SyncText.Inlines.Add(new System.Windows.Documents.Run(text));
+        if (kind == "error") SyncText.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
+        else SyncText.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
     }
 
     void ShowErrors()
@@ -565,17 +561,17 @@ public partial class MainWindow : Window
         if (Panel.Visibility != Visibility.Visible)
         {
             // Fenster wird breiter, der Kalender behält seine Breite
+            PanelCol.Width = new GridLength(PanelWidth);
+            Panel.Visibility = Visibility.Visible;
             if (WindowState == WindowState.Normal)
             {
                 var wa = SystemParameters.WorkArea;
-                Width += PanelWidth;
-                var over = Left + Width - wa.Right;
+                var w = Width + PanelWidth;
+                var over = Left + w - wa.Right;
                 panelShiftLeft = over > 0 ? Math.Min(over, Left - wa.Left) : 0;
-                Left -= panelShiftLeft.Value;
+                SetBounds(Left - panelShiftLeft.Value, Top, w, Height);
             }
             else panelShiftLeft = null;
-            PanelCol.Width = new GridLength(PanelWidth);
-            Panel.Visibility = Visibility.Visible;
         }
         Panel.Open(ev, f, calUrl, Cals);
         Render();
@@ -587,10 +583,7 @@ public partial class MainWindow : Window
         Panel.Visibility = Visibility.Collapsed;
         PanelCol.Width = new GridLength(0);
         if (WindowState == WindowState.Normal && panelShiftLeft != null)
-        {
-            Width = Math.Max(MinWidth, Width - PanelWidth);
-            Left += panelShiftLeft.Value;
-        }
+            SetBounds(Left + panelShiftLeft.Value, Top, Math.Max(MinWidth, Width - PanelWidth), Height);
         panelShiftLeft = null;
         Render();
         if (view == ViewKind.Month) Month.Focus(); else Week.Focus();
@@ -760,7 +753,7 @@ public partial class MainWindow : Window
             Grid.SetColumn(when, 1);
             row.Children.Add(when);
             var what = new StackPanel { Margin = new Thickness(0, 4, 6, 4) };
-            what.Children.Add(new TextBlock { Text = ev.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+            what.Children.Add(new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }.Title(ev.Title));
             var sub = new TextBlock { Text = string.Join(" · ", new[] { ev.Location, c?.Name }.Where(x => !string.IsNullOrEmpty(x))), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
             sub.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             what.Children.Add(sub);
@@ -809,6 +802,21 @@ public partial class MainWindow : Window
     }
 
     // ---------- Fenster ----------
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+
+    /// <summary>Lage und Größe in einem Schritt setzen (Left und Width einzeln = zwei Neuzeichnungen = Flackern).</summary>
+    void SetBounds(double left, double top, double width, double height)
+    {
+        var h = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var src = PresentationSource.FromVisual(this);
+        if (h == IntPtr.Zero || src?.CompositionTarget == null) { Left = left; Top = top; Width = width; Height = height; return; }
+        var m = src.CompositionTarget.TransformToDevice;
+        const uint NoZOrder = 0x0004, NoActivate = 0x0010;
+        SetWindowPos(h, IntPtr.Zero, (int)Math.Round(left * m.M11), (int)Math.Round(top * m.M22),
+            (int)Math.Round(width * m.M11), (int)Math.Round(height * m.M22), NoZOrder | NoActivate);
+    }
+
     void RestorePlacement()
     {
         if (prefs.Width is { } w && prefs.Height is { } h && prefs.Left is { } l && prefs.Top is { } t)

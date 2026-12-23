@@ -281,7 +281,7 @@ public sealed class MonthView : UserControl
             Grid.SetColumn(t, 1);
             g.Children.Add(t);
         }
-        var title = new TextBlock { Text = e.Title, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = bar ? FontWeights.Medium : FontWeights.Normal };
+        var title = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = bar ? FontWeights.Medium : FontWeights.Normal }.Title(e.Title);
         Grid.SetColumn(title, 2);
         g.Children.Add(title);
 

@@ -28,7 +28,7 @@
             <StackPanel>
               <DockPanel Margin="0,0,0,6">
                 <TextBlock Text="KALENDER" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
-                <Border x:Name="SyncBadge" CornerRadius="99" Padding="6,1" Margin="6,0,0,0" HorizontalAlignment="Left" Background="{DynamicResource Line2}">
+                <Border x:Name="SyncBadge" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
                   <TextBlock x:Name="SyncText" FontSize="11" FontWeight="Medium" Text=""/>
                 </Border>
               </DockPanel>

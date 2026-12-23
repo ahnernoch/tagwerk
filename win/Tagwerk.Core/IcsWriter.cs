@@ -351,9 +351,15 @@ public static class IcsWriter
             foreach (var m in f.Alarms.Distinct())
             {
                 var a = new Block("VALARM");
-                a.Items.AddRange(["ACTION:DISPLAY", "DESCRIPTION:Erinnerung", "TRIGGER:" + Minutes(m), "X-WR-ALARMUID:" + Guid.NewGuid().ToString().ToUpperInvariant()]);
+                var id = Guid.NewGuid().ToString().ToUpperInvariant();
+                a.Items.AddRange(["UID:" + id, "X-WR-ALARMUID:" + id, "ACTION:DISPLAY", "DESCRIPTION:Erinnerung", "TRIGGER:" + Minutes(m)]);
                 ev.Items.Add(a);
             }
+            // Wie das iPhone: „keine weiteren Standard-Hinweise“ – sonst hängt iCloud seine Standard-Erinnerung zusätzlich an
+            var none = new Block("VALARM");
+            var nid = Guid.NewGuid().ToString().ToUpperInvariant();
+            none.Items.AddRange(["UID:" + nid, "X-WR-ALARMUID:" + nid, "ACTION:NONE", "TRIGGER;VALUE=DATE-TIME:19760401T005545Z"]);
+            ev.Items.Add(none);
         }
 
         ev.Set("DTSTAMP", "DTSTAMP:" + Stamp(now));

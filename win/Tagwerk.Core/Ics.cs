@@ -128,7 +128,7 @@ public static class Ics
     {
         var alarms = new List<int>();
         foreach (var a in ev.Alarms)
-            if (a.Trigger is { IsRelative: true, Duration: { } d })
+            if (a.Action?.Equals("NONE", StringComparison.OrdinalIgnoreCase) != true && a.Trigger is { IsRelative: true, Duration: { } d })
                 alarms.Add((int)Math.Round(-d.ToTimeSpanUnspecified().TotalMinutes));
         int travel = 0;
         var tp = ev.Properties.FirstOrDefault(p => p.Name.Equals("X-APPLE-TRAVEL-DURATION", StringComparison.OrdinalIgnoreCase));
@@ -148,7 +148,7 @@ public static class Ics
             Location = N(ev.Location),
             Link = N(ev.Url?.ToString()),
             Notes = N(ev.Description),
-            Alarms = alarms,
+            Alarms = alarms.Distinct().ToList(),
             TravelMin = travel,
             AttendeeCount = ev.Attendees.Count,
         };
