@@ -228,8 +228,8 @@ public partial class App : Application
         yield return Item(L.T("Beenden"), Quit);
     }
 
-    public static readonly int[] RemindChoices = [0, 5, 10, 15, 30, 60];
-    public static string RemindLabel(int m) => m == 0 ? L.T("Aus") : m == 60 ? L.T("1 Stunde vorher") : L.T("{0} Minuten vorher", m);
+    public static readonly int[] RemindChoices = [0, 5, 10, 15, 30, 60, 1440];
+    public static string RemindLabel(int m) => m == 0 ? L.T("Aus") : m == 1440 ? L.T("1 Tag vorher") : m == 60 ? L.T("1 Stunde vorher") : L.T("{0} Minuten vorher", m);
 
     public static void SetAutostart(bool on) => Autostart.Set(on, Prefs.StartHidden);
 
