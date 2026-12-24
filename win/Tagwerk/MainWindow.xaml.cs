@@ -392,7 +392,10 @@ public partial class MainWindow : Window
         {
             if (sync.Accounts.Count > 1)
             {
-                var h = new TextBlock { Text = group.Key, FontSize = 11, Margin = new Thickness(0, 4, 0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
+                // nur „iCloud“ / „Google“ / „Abos“, ohne E-Mail-Adresse
+                var kind = group.First().Kind;
+                var head = kind == "sub" ? group.Key : kind == "google" || sync.Accounts.FirstOrDefault(a => a.Label == group.Key)?.IsGoogle == true ? "Google" : "iCloud";
+                var h = new TextBlock { Text = head, FontSize = 11, Margin = new Thickness(0, 4, 0, 2), TextTrimming = TextTrimming.CharacterEllipsis };
                 h.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                 CalList.Children.Add(h);
             }
