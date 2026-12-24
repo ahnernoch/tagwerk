@@ -38,3 +38,38 @@ jobs:
             Testversion des nativen Neubaus (C#/WPF), Stand ${{ github.sha }}.
             Braucht die **.NET 10 Desktop Runtime** (x64): https://dotnet.microsoft.com/download/dotnet/10.0 – fehlt sie, bietet Windows den Download beim Start an.
             Nicht für den Alltag gedacht: die normale Version ist weiter Tagwerk 1.6.x.
+
+  # Store-Paket (MSIX, ohne .NET-Installation). Signiert wird es vom Store beim Hochladen in Partner Center.
+  store:
+    runs-on: windows-latest
+    needs: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build (Store)
+        run: dotnet publish win/Tagwerk -c Release -r win-x64 -p:Store=true -o pkg
+      - name: MSIX packen
+        shell: pwsh
+        run: |
+          $id = Get-Content win/store/store.json -Raw | ConvertFrom-Json
+          $version = "2.0.${{ github.run_number }}.0"
+          $m = Get-Content win/store/AppxManifest.xml -Raw
+          $m = $m.Replace('$NAME$', $id.name).Replace('$PUBLISHER$', $id.publisher).Replace('$PUBLISHER_NAME$', $id.publisherName).Replace('$VERSION$', $version)
+          Set-Content pkg/AppxManifest.xml $m -Encoding utf8
+          Copy-Item win/store/Assets pkg/Assets -Recurse
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          & $makeappx.FullName pack /d pkg /p Tagwerk.msix /o
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host "Version $version, $([math]::Round((Get-Item Tagwerk.msix).Length / 1MB, 1)) MB"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tagwerk-Store
+          path: Tagwerk.msix
+      - name: Zur Testversion legen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nativ-test
+          prerelease: true
+          files: Tagwerk.msix

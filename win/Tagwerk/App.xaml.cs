@@ -83,7 +83,9 @@ public partial class App : Application
             Dispatcher.Invoke(ApplyTheme);
         };
 
-        bool hidden = e.Args.Contains("--hidden");
+        _ = Autostart.InitAsync();
+        // Store-Version: von Windows beim Anmelden gestartet → wie --hidden, falls „nur Widget“ eingestellt
+        bool hidden = e.Args.Contains("--hidden") || (Autostart.LaunchedAtLogin() && Prefs.StartHidden);
         if (!hidden) ShowMain();
         // unsichtbar gestartet: wenigstens das Widget (sonst wäre gar nichts zu sehen)
         if (Prefs.Widget || hidden) ShowWidget();

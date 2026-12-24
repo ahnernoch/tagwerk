@@ -313,5 +313,6 @@ public static partial class L
         ["Anzeigen"] = "Show",
         ["Umbenennen"] = "Rename",
         ["Zugangsdaten werden verschlüsselt nur auf diesem PC gespeichert."] = "Credentials are stored encrypted on this PC only.",
+        ["Autostart wurde im Task-Manager ausgeschaltet. Bitte dort unter „Autostart von Apps“ für Tagwerk wieder einschalten."] = "Startup was turned off in Task Manager. Please turn Tagwerk back on there under “Startup apps”.",
     };
 }
