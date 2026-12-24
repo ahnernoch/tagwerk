@@ -105,3 +105,11 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   - RAM (2026-12-24, gemessen 68 MB mit Fenster): Hauptfenster wird beim Schließen wirklich geschlossen (statt versteckt) und beim Öffnen neu erstellt,
     danach GC + Arbeitsspeicher an Windows zurück (auch 20 s nach Start mit --hidden); ConcurrentGarbageCollection und TieredPGO aus.
     Standard-Hinweis auch „1 Tag vorher“.
+
+## Microsoft Store (ab 2026-12-24)
+- CI baut zusätzlich `Tagwerk.msix` (Job `store`, liegt bei nativ-test): `-p:Store=true` → TFM net10.0-windows10.0.19041.0, self-contained (~68 MB),
+  Konstante STORE: Autostart über StartupTask `TagwerkStartup` (Registry-Run wirkt in MSIX nicht), Start beim Anmelden = „nur Widget“, falls eingestellt.
+  Manifest `win/store/AppxManifest.xml`, Symbole `win/store/Assets`, Version 2.0.<Lauf>.0. Unsigniert – signiert wird vom Store.
+- [ ] Partner Center: Konto (Einzelperson), App-Namen „Tagwerk“ reservieren, Werte aus „Produktidentität“ in `win/store/store.json` eintragen
+      (Package/Identity/Name, Publisher „CN=…“, PublisherDisplayName) → neu bauen → msix hochladen, Eintrag (Beschreibung, Screenshots,
+      Datenschutz https://ahnernoch.github.io/tagwerk/datenschutz.html, Altersfreigabe), runFullTrust begründen („Desktop-App: Tray, Widget, Hinweise“).
