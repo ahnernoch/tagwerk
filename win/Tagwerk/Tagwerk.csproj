@@ -16,6 +16,9 @@
     <ApplicationIcon>..\..\build-res\icon.ico</ApplicationIcon>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
     <!-- Veröffentlichen: eine exe, braucht die .NET 10 Desktop Runtime -->
+    <!-- weniger Speicher: kein Hintergrund-GC-Thread, keine zusätzliche Profil-Optimierung -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>

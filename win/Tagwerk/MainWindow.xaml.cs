@@ -879,8 +879,18 @@ public partial class MainWindow : Window
         prefs.Left = r.Left; prefs.Top = r.Top; prefs.Width = r.Width; prefs.Height = r.Height;
         prefs.Maximized = WindowState == WindowState.Maximized;
         prefs.Save();
-        // Schließen = in den Hintergrund (Hinweise und Widget laufen weiter); Beenden über das Infobereich-Menü
-        if (!App.Quitting) { e.Cancel = true; Hide(); return; }
+        // Schließen = Fenster wirklich schließen (gibt Speicher frei); Hinweise und Widget laufen in App/Background weiter.
+        // Beim nächsten Öffnen wird es neu erstellt.
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        timer.Stop();
+        toastTimer.Stop();
+        searchTimer.Stop();
+        cache.Clear();
+        searchPool = null;
+        base.OnClosed(e);
     }
 }

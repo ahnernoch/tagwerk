@@ -88,6 +88,9 @@ public partial class App : Application
         // unsichtbar gestartet: wenigstens das Widget (sonst wäre gar nichts zu sehen)
         if (Prefs.Widget || hidden) ShowWidget();
         Bg.Start();
+        // nur Widget: nach dem ersten Abgleich Speicher aufräumen
+        if (hidden) new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(20), System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+            (t, _) => { ((System.Windows.Threading.DispatcherTimer)t!).Stop(); Trim(); }, Dispatcher).Start();
     }
 
     /// <summary>Dunkel: fest eingestellt oder wie Windows.</summary>
@@ -101,6 +104,22 @@ public partial class App : Application
         Theme.Apply(dark);
         main?.ThemeChanged();
         widget?.Render();
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr min, IntPtr max);
+
+    /// <summary>
+    /// Speicher aufräumen, wenn nur noch Widget und Hinweise laufen: Müll einsammeln und den Arbeitsspeicher an Windows zurückgeben
+    /// (was danach gebraucht wird, holt Windows sofort wieder).
+    /// </summary>
+    public static void Trim()
+    {
+        if (main != null) return;
+        GC.Collect(2, GCCollectionMode.Forced, true, true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        try { SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, -1, -1); } catch { }
     }
 
     /// <summary>Tagwerk neu starten (z. B. nach dem Sprachwechsel).</summary>
@@ -152,6 +171,12 @@ public partial class App : Application
         {
             main = new MainWindow();
             Current.MainWindow = main;
+            main.Closed += (_, _) =>
+            {
+                main = null;
+                Current.MainWindow = null;
+                if (!quitting) Current.Dispatcher.BeginInvoke(Trim, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            };
         }
         if (!main.IsVisible) main.Show();
         if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;

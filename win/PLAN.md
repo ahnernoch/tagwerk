@@ -102,3 +102,6 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   - Rückmeldung 2026-12-24: Widget-/Hinweis-Klick springt nur zum Tag (öffnet nicht mehr das Bearbeiten), Konten nur noch in den Einstellungen,
     Seitenleiste ohne zweites „Tagwerk“, Einstellungen optisch wie 1.x (linke Leiste linksbündig, Kontosymbole, rote „Entfernen“-Links,
     runde Knöpfe) plus Seite „Kalender“ wie 1.x (anzeigen, umbenennen, 11 Farben, ↺). Knopf „Tagwerk 1.x übernehmen“ entfernt (Übernahme läuft nur automatisch beim ersten Start).
+  - RAM (2026-12-24, gemessen 68 MB mit Fenster): Hauptfenster wird beim Schließen wirklich geschlossen (statt versteckt) und beim Öffnen neu erstellt,
+    danach GC + Arbeitsspeicher an Windows zurück (auch 20 s nach Start mit --hidden); ConcurrentGarbageCollection und TieredPGO aus.
+    Standard-Hinweis auch „1 Tag vorher“.
