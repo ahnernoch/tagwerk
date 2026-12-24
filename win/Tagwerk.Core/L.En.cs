@@ -308,5 +308,10 @@ public static partial class L
         ["keine E-Mail-Adresse erhalten"] = "no email address received",
         ["Anmeldung fehlgeschlagen – Apple-ID oder app-spezifisches Passwort falsch?"] = "Sign-in failed – wrong Apple ID or app-specific password?",
         ["Google lehnt die Anmeldung ab – bitte Google-Konto neu verbinden"] = "Google rejected the sign-in – please reconnect the Google account",
+        ["Erst unter „Konten“ einen Kalender verbinden."] = "Connect a calendar under “Accounts” first.",
+        ["Auf den Namen klicken zum Umbenennen. Namen und Farben gelten nur in Tagwerk, am iPhone bleibt alles wie es ist."] = "Click a name to rename it. Names and colours only apply in Tagwerk, your iPhone stays as it is.",
+        ["Anzeigen"] = "Show",
+        ["Umbenennen"] = "Rename",
+        ["Zugangsdaten werden verschlüsselt nur auf diesem PC gespeichert."] = "Credentials are stored encrypted on this PC only.",
     };
 }

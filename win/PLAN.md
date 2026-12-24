@@ -99,3 +99,6 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
     7. Einladen: Termin mit 1 Gast (eigene Zweitadresse) → Mail kommt an, Status nach Zusage; Vorschläge aus Kontakten
     8. Sprache English → Neustart → alles englisch (Menüs, Panel, Widget, Datumsformate)
 
+  - Rückmeldung 2026-12-24: Widget-/Hinweis-Klick springt nur zum Tag (öffnet nicht mehr das Bearbeiten), Konten nur noch in den Einstellungen,
+    Seitenleiste ohne zweites „Tagwerk“, Einstellungen optisch wie 1.x (linke Leiste linksbündig, Kontosymbole, rote „Entfernen“-Links,
+    runde Knöpfe) plus Seite „Kalender“ wie 1.x (anzeigen, umbenennen, 11 Farben, ↺). Knopf „Tagwerk 1.x übernehmen“ entfernt (Übernahme läuft nur automatisch beim ersten Start).

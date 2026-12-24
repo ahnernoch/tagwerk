@@ -121,13 +121,8 @@ public partial class MainWindow : Window
         UpdateSidebar();
     }
 
-    /// <summary>Von Widget oder Benachrichtigung: zum Tag springen und den Termin öffnen.</summary>
-    public void GoTo(CalEvent ev)
-    {
-        if (Panel.Visibility == Visibility.Visible) ClosePanel();
-        Go(ev.Start.Date);
-        OpenEvent(ev);
-    }
+    /// <summary>Von Widget oder Benachrichtigung: nur zum Tag springen (nicht bearbeiten, wie in 1.x).</summary>
+    public void GoTo(CalEvent ev) => Go(ev.Start.Date);
 
     // ---------- Navigation ----------
     static DateTime MonthOf(DateTime d) => new(d.Year, d.Month, 1);
@@ -411,31 +406,6 @@ public partial class MainWindow : Window
             CalList.Children.Add(t);
         }
 
-        AccountList.Children.Clear();
-        foreach (var a in sync.Accounts)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            bool relogin = sync.Relogin.Contains(a.Id);
-            var del = new Button { Content = L.T(relogin ? "Neu anmelden" : "Abmelden"), FontSize = 11, Padding = new Thickness(6, 1, 6, 1), Style = (Style)FindResource(relogin ? "Primary" : "Ghost") };
-            del.Click += (_, _) => { if (relogin) OnGoogle(this, new RoutedEventArgs()); else Logout(a); };
-            DockPanel.SetDock(del, Dock.Right);
-            row.Children.Add(del);
-            var info = new StackPanel();
-            var lbl = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = L.T(a.IsGoogle ? "Google-Konto: {0}" : "iCloud-Konto (Apple-ID): {0}", a.Label) };
-            lbl.Inlines.Add(new System.Windows.Documents.Run(a.IsGoogle ? "Google" : "iCloud") { FontWeight = FontWeights.SemiBold });
-            var mail = new System.Windows.Documents.Run(" · " + a.Label);
-            mail.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Muted");
-            lbl.Inlines.Add(mail);
-            info.Children.Add(lbl);
-            if (sync.Errors.TryGetValue(a.Id, out var err))
-            {
-                var t = new TextBlock { Text = L.Err(err), FontSize = 11, TextWrapping = TextWrapping.Wrap };
-                t.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
-                info.Children.Add(t);
-            }
-            row.Children.Add(info);
-            AccountList.Children.Add(row);
-        }
         SyncBadge.Visibility = sync.HasSources ? Visibility.Visible : Visibility.Collapsed;
     }
 

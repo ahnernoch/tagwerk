@@ -17,10 +17,6 @@
     <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="14">
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <Image Source="pack://application:,,,/Assets/icon-64.png" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality"/>
-            <TextBlock Text="{local:Tr 'Tagwerk'}" FontSize="17" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"/>
-          </StackPanel>
 
           <StackPanel x:Name="Mini" Margin="0,0,0,10"/>
 
@@ -34,17 +30,6 @@
               </DockPanel>
               <StackPanel x:Name="CalList"/>
               <Button x:Name="ShowAllBtn" Content="{local:Tr 'alle anzeigen'}" Style="{StaticResource Ghost}" FontSize="12" Padding="0,2" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnShowAll"/>
-            </StackPanel>
-          </Border>
-
-          <Border BorderBrush="{DynamicResource Line2}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
-            <StackPanel>
-              <TextBlock Text="{local:Tr 'KONTEN'}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
-              <StackPanel x:Name="AccountList"/>
-              <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                <Button Content="{local:Tr 'Konto hinzufügen …'}" FontSize="12" Padding="8,3" Click="OnAccounts" ToolTip="{local:Tr 'iCloud oder Google verbinden'}"/>
-                <Button Content="{local:Tr 'Abo hinzufügen …'}" FontSize="12" Padding="8,3" Margin="6,0,0,0" Click="OnAddSub" ToolTip="{local:Tr 'Kalender-Abo (webcal/ics), z. B. Feiertage oder Spielpläne'}"/>
-              </StackPanel>
             </StackPanel>
           </Border>
         </StackPanel>

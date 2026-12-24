@@ -13,8 +13,8 @@ public sealed class SettingsWindow : Window
 {
     readonly SyncService sync = App.Sync;
     readonly UiPrefs prefs = App.Prefs;
-    readonly StackPanel body = new() { Margin = new Thickness(24, 18, 24, 24) };
-    readonly StackPanel nav = new() { Margin = new Thickness(10, 14, 10, 10) };
+    readonly StackPanel body = new() { Margin = new Thickness(22, 18, 22, 24) };
+    readonly StackPanel nav = new() { Margin = new Thickness(8, 14, 8, 10) };
     string tab;
 
     public SettingsWindow(string tab)
@@ -32,7 +32,7 @@ public sealed class SettingsWindow : Window
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         var left = new Border { BorderThickness = new Thickness(0, 0, 1, 0), Child = nav };
         left.SetResourceReference(Border.BackgroundProperty, "Panel");
@@ -52,13 +52,22 @@ public sealed class SettingsWindow : Window
     void Render()
     {
         nav.Children.Clear();
-        var head = new TextBlock { Text = L.T("Einstellungen"), FontWeight = FontWeights.Bold, FontSize = 16, Margin = new Thickness(8, 0, 0, 12) };
+        var head = new TextBlock { Text = L.T("Einstellungen"), FontWeight = FontWeights.Bold, FontSize = 15, Margin = new Thickness(10, 4, 0, 12) };
         nav.Children.Add(head);
-        foreach (var (k, label) in new[] { ("konten", "👤  " + L.T("Konten")), ("allgemein", "⚙  " + L.T("Allgemein")) })
+        foreach (var (k, label) in new[] { ("konten", "👤  " + L.T("Konten")), ("kalender", "🎨  " + L.T("Kalender")), ("allgemein", "⚙  " + L.T("Allgemein")) })
         {
-            var b = new Button { Content = label, Style = (Style)FindResource("Ghost"), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 1, 0, 1) };
-            if (k == tab) { b.SetResourceReference(BackgroundProperty, "AccentSoft"); b.FontWeight = FontWeights.SemiBold; }
-            b.Click += (_, _) => { tab = k; Render(); };
+            bool on = k == tab;
+            var t = new TextBlock { Text = label, FontSize = 14, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal };
+            t.SetResourceReference(TextBlock.ForegroundProperty, on ? "Accent" : "Text");
+            var b = new Border { Child = t, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 1, 0, 1), Cursor = Cursors.Hand };
+            if (on) b.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
+            else
+            {
+                b.Background = Brushes.Transparent;
+                b.MouseEnter += (_, _) => b.SetResourceReference(Border.BackgroundProperty, "Line2");
+                b.MouseLeave += (_, _) => b.Background = Brushes.Transparent;
+            }
+            b.MouseLeftButtonUp += (_, _) => { tab = k; Render(); };
             nav.Children.Add(b);
         }
         var ver = new TextBlock { Margin = new Thickness(10, 20, 0, 0), FontSize = 11 };
@@ -71,14 +80,14 @@ public sealed class SettingsWindow : Window
         nav.Children.Add(ver);
 
         body.Children.Clear();
-        if (tab == "allgemein") General(); else Accounts();
+        if (tab == "allgemein") General(); else if (tab == "kalender") Calendars(); else Accounts();
     }
 
     // ---------- Bausteine ----------
 
     static void Open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-    void H(string text) => body.Children.Add(new TextBlock { Text = text, FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
+    void H(string text) => body.Children.Add(new TextBlock { Text = text, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
 
     void Sub(string text)
     {
@@ -157,69 +166,177 @@ public sealed class SettingsWindow : Window
 
     // ---------- Konten ----------
 
+    /// <summary>Kleines Kontosymbol (iCloud-Verlauf mit ☁, Google blau „G“, Abo grau ⟲).</summary>
+    static Border Kind(string kind)
+    {
+        var b = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        b.Background = kind switch
+        {
+            "icloud" => new LinearGradientBrush(Color.FromRgb(0x5a, 0xc8, 0xfa), Color.FromRgb(0x3d, 0x5a, 0xfe), 45),
+            "google" => new SolidColorBrush(Color.FromRgb(0x1a, 0x73, 0xe8)),
+            _ => new SolidColorBrush(Color.FromRgb(0x8a, 0x8f, 0x98)),
+        };
+        b.Child = new TextBlock
+        {
+            Text = kind switch { "icloud" => "☁", "google" => "G", _ => "⟲" }, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        };
+        return b;
+    }
+
+    FrameworkElement AccLine(string kind, string title, string label, string? error, string? tip = null)
+    {
+        var line = new DockPanel { ToolTip = tip };
+        var k = Kind(kind);
+        line.Children.Add(k);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var t = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        t.Inlines.Add(new Run(title) { FontWeight = FontWeights.SemiBold });
+        var l = new Run(" · " + label);
+        l.SetResourceReference(TextElement.ForegroundProperty, "Muted");
+        t.Inlines.Add(l);
+        text.Children.Add(t);
+        if (error != null) text.Children.Add(Hint(error, true));
+        line.Children.Add(text);
+        return line;
+    }
+
+    Button Link(string text, Action act, bool danger = false)
+    {
+        var b = new Button { Content = text, Style = (Style)FindResource("Ghost"), Padding = new Thickness(6, 2, 6, 2), FontSize = 13 };
+        if (danger) b.Foreground = new SolidColorBrush(Color.FromRgb(0xe5, 0x48, 0x4d));
+        else b.SetResourceReference(ForegroundProperty, "Accent");
+        b.Click += (_, _) => act();
+        return b;
+    }
+
+    Button Pill(string text, Action act)
+    {
+        var b = new Button { Content = text, FontSize = 12, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 4, 4) };
+        b.Click += (_, _) => act();
+        return b;
+    }
+
     void Accounts()
     {
         H(L.T("Konten"));
         if (sync.Accounts.Count == 0 && sync.Subscriptions.Count == 0) body.Children.Add(Hint(L.T("Noch kein Kalender verbunden.")));
-        if (sync.Accounts.Count > 0 || sync.Subscriptions.Count > 0)
+        else
         {
             var g = Group();
             foreach (var a in sync.Accounts)
             {
-                var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                var line = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-                line.Inlines.Add(new Run(a.IsGoogle ? "Google" : "iCloud") { FontWeight = FontWeights.SemiBold });
-                var mail = new Run(" · " + a.Label);
-                mail.SetResourceReference(TextElement.ForegroundProperty, "Muted");
-                line.Inlines.Add(mail);
-                info.Children.Add(line);
-                if (sync.Errors.TryGetValue(a.Id, out var err)) info.Children.Add(Hint(L.Err(err), true));
                 var btns = new StackPanel { Orientation = Orientation.Horizontal };
-                if (a.IsGoogle) btns.Children.Add(Btn(L.T("Neu anmelden"), () => Google(), primary: sync.Relogin.Contains(a.Id)));
-                btns.Children.Add(Btn(L.T("Entfernen"), () => Remove(a), danger: true));
-                Row(g, info, btns);
+                if (a.IsGoogle && sync.Relogin.Contains(a.Id)) btns.Children.Add(Link(L.T("Neu anmelden"), () => Google()));
+                btns.Children.Add(Link(L.T("Entfernen"), () => Remove(a), danger: true));
+                Row(g, AccLine(a.Kind, a.IsGoogle ? "Google" : "iCloud", a.Label, sync.Errors.TryGetValue(a.Id, out var err) ? L.Err(err) : null), btns);
             }
-            foreach (var s in sync.Subscriptions)
-            {
-                var line = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = s.Url };
-                line.Inlines.Add(new Run(L.T("Abo")) { FontWeight = FontWeights.SemiBold });
-                var n = new Run(" · " + s.Name);
-                n.SetResourceReference(TextElement.ForegroundProperty, "Muted");
-                line.Inlines.Add(n);
-                Row(g, line, Btn(L.T("Entfernen"), () => RemoveSub(s), danger: true));
-            }
+            foreach (var x in sync.Subscriptions)
+                Row(g, AccLine("sub", L.T("Abo"), x.Name, sync.SubErrors.TryGetValue(x.Id, out var e) ? L.Err(e) : null, x.Url), Link(L.T("Entfernen"), () => RemoveSub(x), danger: true));
         }
         var add = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-        add.Children.Add(Btn("＋ iCloud", AddICloud));
-        add.Children.Add(Btn("＋ Google", () => Google()));
-        add.Children.Add(Btn(L.T("＋ Abo (Link)"), AddSub));
+        add.Children.Add(Pill("＋ iCloud", AddICloud));
+        add.Children.Add(Pill("＋ Google", () => Google()));
+        add.Children.Add(Pill(L.T("＋ Abo (Link)"), AddSub));
         body.Children.Add(add);
         if (sync.GoogleApp != null)
         {
-            var b = Btn(L.T("Google-Zugangsschlüssel ändern …"), () => Google(setup: true));
-            b.Style = (Style)FindResource("Ghost");
+            var b = Link(L.T("Google-Zugangsschlüssel ändern …"), () => Google(setup: true));
             b.HorizontalAlignment = HorizontalAlignment.Left;
             b.FontSize = 12;
-            b.Margin = new Thickness(0, 8, 0, 0);
+            b.Margin = new Thickness(-6, 4, 0, 0);
             body.Children.Add(b);
         }
-        body.Children.Add(Hint(L.T("Zugangsdaten werden verschlüsselt nur auf diesem PC gespeichert. Farben und Namen der Kalender änderst du per Rechtsklick in der Seitenleiste.")));
+        body.Children.Add(Hint(L.T("Zugangsdaten werden verschlüsselt nur auf diesem PC gespeichert.")));
+    }
 
-        if (Migration.Available)
+    // ---------- Kalender (wie 1.x: anzeigen, umbenennen, Farbe) ----------
+
+    static readonly string[] Palette = ["#e5484d", "#f76b15", "#ffb224", "#30a46c", "#12a594", "#0090ff", "#3d5afe", "#8e4ec6", "#d6409f", "#a18072", "#8b8d98"];
+
+    void CalChanged()
+    {
+        prefs.Save();
+        App.Bg.Redraw();
+        App.SettingsChanged();
+    }
+
+    void Calendars()
+    {
+        H(L.T("Kalender"));
+        if (sync.Calendars.Count == 0) { body.Children.Add(Hint(L.T("Erst unter „Konten“ einen Kalender verbinden."))); return; }
+        foreach (var grp in sync.Calendars.GroupBy(c => c.AccountLabel))
         {
-            Sub(L.T("Tagwerk 1.x"));
+            var acc = sync.Accounts.FirstOrDefault(a => a.Label == grp.Key);
+            string head = acc == null ? grp.Key
+                : sync.Accounts.Count(a => a.Kind == acc.Kind) > 1 ? $"{(acc.IsGoogle ? "Google" : "iCloud")} · {acc.Label}" : acc.IsGoogle ? "Google" : "iCloud";
+            Sub(head);
             var g = Group();
-            Row(g, new TextBlock { Text = L.T("Abos, Kalenderfarben und -namen, gemerkte Gäste und Einstellungen aus der bisherigen Version übernehmen. Konten bitte neu anmelden."), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center },
-                Btn(L.T("Übernehmen"), () =>
-                {
-                    var done = Migration.Run(prefs, sync, fresh: true);
-                    App.ApplyTheme();
-                    App.SettingsChanged(reload: true);
-                    MessageBox.Show(this, done.Count == 0 ? L.T("Nichts Neues gefunden.") : L.T("Übernommen:") + "\n• " + string.Join("\n• ", done) +
-                        (prefs.Lang != "auto" ? "\n\n" + L.T("Die Sprache gilt nach einem Neustart.") : ""), "Tagwerk");
-                    Render();
-                }));
+            foreach (var c in grp) Row(g, CalName(c), Swatches(c));
         }
+        body.Children.Add(Hint(L.T("Auf den Namen klicken zum Umbenennen. Namen und Farben gelten nur in Tagwerk, am iPhone bleibt alles wie es ist.")));
+    }
+
+    FrameworkElement CalName(CalendarInfo c)
+    {
+        var color = prefs.CalColors.GetValueOrDefault(c.Url, c.Color);
+        var name = prefs.CalNames.GetValueOrDefault(c.Url, c.Name);
+        var panel = new DockPanel { MinWidth = 160 };
+        // runder Punkt in Kalenderfarbe statt Kästchen
+        var dot = new System.Windows.Shapes.Ellipse { Width = 14, Height = 14, StrokeThickness = 2, Stroke = new SolidColorBrush(Theme.Parse(color)), Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = L.T("Anzeigen") };
+        dot.Fill = prefs.Hidden.Contains(c.Url) ? Brushes.Transparent : dot.Stroke;
+        dot.MouseLeftButtonUp += (_, _) =>
+        {
+            if (!prefs.Hidden.Remove(c.Url)) prefs.Hidden.Add(c.Url);
+            CalChanged();
+            Render();
+        };
+        panel.Children.Add(dot);
+        if (prefs.CalNames.ContainsKey(c.Url))
+        {
+            var reset = Link("↺", () => { prefs.CalNames.Remove(c.Url); CalChanged(); Render(); });
+            reset.ToolTip = L.T("Originalname „{0}“", c.Name);
+            DockPanel.SetDock(reset, Dock.Right);
+            panel.Children.Add(reset);
+        }
+        var box = new TextBox { Text = name, BorderBrush = Brushes.Transparent, Background = Brushes.Transparent, Padding = new Thickness(4, 3, 4, 3), VerticalAlignment = VerticalAlignment.Center, ToolTip = L.T("Umbenennen") };
+        void Commit()
+        {
+            var n = box.Text.Trim();
+            if (n.Length == 0 || n == c.Name) { if (!prefs.CalNames.Remove(c.Url)) { box.Text = name; return; } }
+            else if (n == name) return;
+            else prefs.CalNames[c.Url] = n;
+            CalChanged();
+        }
+        box.GotKeyboardFocus += (_, _) => box.SetResourceReference(Control.BorderBrushProperty, "Accent");
+        box.LostKeyboardFocus += (_, _) => { box.BorderBrush = Brushes.Transparent; Commit(); };
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { Commit(); Keyboard.ClearFocus(); e.Handled = true; }
+            else if (e.Key == Key.Escape) { box.Text = name; Keyboard.ClearFocus(); e.Handled = true; }
+        };
+        panel.Children.Add(box);
+        return panel;
+    }
+
+    FrameworkElement Swatches(CalendarInfo c)
+    {
+        var current = prefs.CalColors.GetValueOrDefault(c.Url, c.Color);
+        var wrap = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var hex in Palette)
+        {
+            bool on = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase);
+            var sw = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 5, 0), Cursor = Cursors.Hand, ToolTip = hex };
+            sw.Child = new Border { CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Theme.Parse(hex)), Margin = new Thickness(on ? 3 : 0) };
+            if (on) { sw.BorderThickness = new Thickness(2); sw.SetResourceReference(Border.BorderBrushProperty, "Text"); }
+            sw.MouseLeftButtonUp += (_, _) => { prefs.CalColors[c.Url] = hex; CalChanged(); Render(); };
+            wrap.Children.Add(sw);
+        }
+        var reset = Link("↺", () => { prefs.CalColors.Remove(c.Url); CalChanged(); Render(); });
+        reset.ToolTip = L.T("Originalfarbe");
+        reset.Visibility = prefs.CalColors.ContainsKey(c.Url) ? Visibility.Visible : Visibility.Hidden;
+        wrap.Children.Add(reset);
+        return wrap;
     }
 
     void AddICloud()
