@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.0
+**Tagwerk is now a native Windows app.** It has been rewritten from scratch and no longer contains a built-in browser: the download shrinks from 111 MB to 1.4 MB.
+
+### Upgrading from 1.x
+- **Sign in to iCloud and Google once more.** Passwords and sign-ins can't be carried over because they are encrypted differently.
+- **Your settings are imported on first start:** subscriptions, calendar colors and names, hidden calendars, theme, language, widget position, default alert and remembered invitees.
+- **Quit 1.x and turn off its "Start with Windows" option.** 2.0 has its own autostart entry; with both versions running you get every reminder twice.
+- Tagwerk now needs the free .NET 10 Desktop Runtime (see below).
+
+### New
+- **Search** for events up to one year back and ahead (`Ctrl+F`).
+- **The window remembers its size and position,** also after restarting Windows with Tagwerk still open. Version 1.x always started at the same size.
+- **Default alert "1 day before"** for events without an alert of their own.
+
+### Changed
+- **Less memory in the background.** Closing the window really frees it; only the widget and reminders keep running.
+- **Shortcuts:** new event is now `Ctrl+N` (was `N`), sync is `F5` (was `R`), and `Ctrl+,` opens the settings.
+
+### Known issues
+- Google Calendar support was rewritten and has not been tested with a real account yet. If something doesn't work, please [open an issue](https://github.com/ahnernoch/tagwerk/issues); 1.6.8 remains available.
+- The pop-up calendar in the date fields is still light in dark mode.
+
 ## 1.6.8
 ### Fixed
 - **Dragging in the month view no longer covers other events.** When you drag an event onto a day that already has entries, those entries move down a line to make room for the preview.

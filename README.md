@@ -6,7 +6,8 @@ No account, no cloud of its own, no tracking – Tagwerk talks directly to iClou
 
 ![Week view](docs/bilder/woche.png)
 
-**[⬇ Download for Windows](https://github.com/ahnernoch/tagwerk/releases/latest)** – `Tagwerk-…-portable.exe`, no installation needed.
+**[⬇ Download for Windows](https://github.com/ahnernoch/tagwerk/releases/latest)** – `Tagwerk.exe` (1.4 MB), no installation needed.
+Requires the free [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0); if it is missing, Windows offers the download.
 
 > Interface in English and German – follows your Windows language, or choose it under ⚙ → General.
 
@@ -28,14 +29,15 @@ Inspired by morgen.so and Notion Calendar, but an independent project.
 - **Start with Windows**, optionally minimized (widget only)
 - **Rename** and **recolor** calendars locally (nothing changes on your iPhone)
 - Right-click the grid for a new event; right-click an event to open / duplicate / delete
-- Keyboard: `T` today, `N` new event, `←/→` page, `D/3/W/M` view, `R` sync
+- **Search** one year back and ahead
+- Keyboard: `T` today, `Ctrl+N` new event, `Ctrl+F` search, `←/→` page, `D/3/W/M` view, `F5` sync, `Ctrl+,` settings
 
 | Edit event | Month (dark) | Widget |
 |---|---|---|
 | ![Edit event](docs/bilder/termin.png) | ![Month dark](docs/bilder/monat-dunkel.png) | ![Widget](docs/bilder/widget.png) |
 
 ## Installation
-1. Download `Tagwerk-…-portable.exe` from [Releases](https://github.com/ahnernoch/tagwerk/releases/latest) and run it.
+1. Download `Tagwerk.exe` from [Releases](https://github.com/ahnernoch/tagwerk/releases/latest) and run it.
    Windows SmartScreen warns on first start („Unknown publisher“ – the program is not signed)
    → **More info → Run anyway**.
 2. **iCloud**: enter your Apple ID and an **app-specific password**
@@ -74,25 +76,16 @@ Details: [Privacy policy](https://ahnernoch.github.io/tagwerk/datenschutz.html).
 - Windows (x64) only. The program is not signed.
 
 ## Development
-Requires Node.js 22.
+Since 2.0 Tagwerk is a native app in C# / WPF (.NET 10), in the folder `win/`. Requires the .NET 10 SDK.
 
 ```
-npm install
-npm run desktop                  # build and start as Electron app
-npm run dist:win                 # build release/Tagwerk-…-portable.exe (works on Linux too)
+dotnet test win/Tagwerk.Tests                               # logic tests (also run on Linux)
+dotnet publish win/Tagwerk -c Release -r win-x64 -o out     # out/Tagwerk.exe (on Linux add -p:EnableWindowsTargeting=true)
 ```
 
-Tests:
-```
-node server/ical.test.ts         # iCal: recurrence, time zones, all fields
-node server/birthdays.test.ts    # birthdays from vCards
-node server/e2e.test.ts          # against a test CalDAV/CardDAV server: sign in, move, create, delete, birthdays
-```
+Pushing a tag `v*` creates a release automatically; the release notes come from [CHANGELOG.md](CHANGELOG.md).
 
-Pushing a tag `v*` creates a release automatically (GitHub Actions builds the Windows file).
-
-Stack: React + TypeScript (Vite) for the UI, a small Express bridge for CalDAV/CardDAV (tsdav, ical.js),
-Electron for windows, widget, notifications and tray.
+The old Electron version (1.x) is still in `src/`, `server/` and `electron/`.
 
 ## License
 [MIT](LICENSE) – free to use, change and share, also commercially.

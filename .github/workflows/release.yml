@@ -1,9 +1,9 @@
 name: Release
 
+# Tag vX.Y.Z → native Version (win/) bauen und mit den Notes aus CHANGELOG.md veröffentlichen
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,24 +13,20 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+          dotnet-version: 10.0.x
+      - name: Release-Notes (bricht ab, wenn der CHANGELOG-Eintrag fehlt)
+        shell: bash
+        run: node scripts/notes.cjs "$GITHUB_REF_NAME" > notes.md
+      - name: Version prüfen
+        shell: bash
+        run: grep -q "<InformationalVersion>${GITHUB_REF_NAME#v}</InformationalVersion>" win/Tagwerk/Tagwerk.csproj
       - name: Tests
-        run: |
-          node server/ical.test.ts
-          node server/birthdays.test.ts
+        run: dotnet test win/Tagwerk.Tests -c Release
       - name: Build
-        run: |
-          npm run build
-          npm run build:electron
-          npx electron-builder --win portable --x64 --publish never
-      - name: Release-Notes
-        run: node scripts/notes.cjs ${{ github.ref_name }} > notes.md
+        run: dotnet publish win/Tagwerk -c Release -r win-x64 -o out
       - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: release/*.exe
+          files: out/Tagwerk.exe
           body_path: notes.md

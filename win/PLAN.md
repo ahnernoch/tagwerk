@@ -107,7 +107,9 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
     Standard-Hinweis auch „1 Tag vorher“.
   - Fenstergröße nach Neustart (2026-12-29): Lage/Größe werden laufend (0,6 s nach Änderung) und beim Herunterfahren gespeichert, nicht mehr nur beim Schließen;
     Größe bleibt auch, wenn der gemerkte Bildschirm fehlt.
-    - [ ] Auf dem PC testen: Größe ändern, Fenster offen lassen, Windows neu starten → gleiche Größe
+    - [x] Auf dem PC getestet (2026-12-29)
+- [x] Release 2.0.0 (2026-12-29): Changelog, README, Release-Workflow baut die native Version.
+  Offen aus Phase 6: Google mit echtem Konto testen, Kalender-Popup im Dunkelmodus, RAM nachmessen.
 
 ## Microsoft Store (ab 2026-12-24)
 - CI baut zusätzlich `Tagwerk.msix` (Job `store`, liegt bei nativ-test): `-p:Store=true` → TFM net10.0-windows10.0.19041.0, self-contained (~68 MB),
