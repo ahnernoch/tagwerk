@@ -1,0 +1,38 @@
+name: Screenshots
+
+# Bilder für README und Webseite neu machen: Tagwerk mit erfundenen Terminen starten (win/Tagwerk/Shots.cs).
+# Das Ergebnis landet auf dem Branch „bilder“ und wird nach Durchsicht nach main (docs/bilder) übernommen.
+on:
+  push:
+    branches: [main]
+    paths: [win/Tagwerk/Shots.cs, .github/workflows/bilder.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bilder:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build win/Tagwerk -c Release -p:Shots=true -o shots
+      - name: Bilder machen
+        shell: pwsh
+        run: |
+          tzutil /s "W. Europe Standard Time"
+          $env:SHOTS_DIR = "$pwd\docs\bilder"
+          $p = Start-Process shots\Tagwerk.exe -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); "Zeit abgelaufen" | Out-File docs\bilder\fehler.txt }
+      - name: Auf den Branch „bilder“ legen
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/bilder
+          git commit -m "Screenshots"
+          git push -f origin HEAD:refs/heads/bilder

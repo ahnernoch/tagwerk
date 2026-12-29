@@ -11,7 +11,11 @@ public partial class App : Application
     public static new App Current => (App)Application.Current;
 
     // gemeinsam für Hauptfenster, Widget und Hinweise
+#if SHOTS
+    public static readonly SyncService Sync = Shots.Sync();
+#else
     public static readonly SyncService Sync = new(new DpapiAccountStore(), new JsonSubStore());
+#endif
     public static UiPrefs Prefs { get; private set; } = null!;
     public static Background Bg { get; private set; } = null!;
 
@@ -39,6 +43,9 @@ public partial class App : Application
             while (showSignal.WaitOne()) Dispatcher.BeginInvoke(() => ShowMain());
         }) { IsBackground = true }.Start();
 
+#if SHOTS
+        Shots.Prepare();
+#endif
         // Einstellungen laden, beim ersten Mal aus Tagwerk 1.x übernehmen
         bool fresh = !UiPrefs.Exists;
         Prefs = UiPrefs.Load();
@@ -90,6 +97,9 @@ public partial class App : Application
         // unsichtbar gestartet: wenigstens das Widget (sonst wäre gar nichts zu sehen)
         if (Prefs.Widget || hidden) ShowWidget();
         Bg.Start();
+#if SHOTS
+        Shots.Run(main!, widget!);
+#endif
         // nur Widget: nach dem ersten Abgleich Speicher aufräumen
         if (hidden) new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(20), System.Windows.Threading.DispatcherPriority.ApplicationIdle,
             (t, _) => { ((System.Windows.Threading.DispatcherTimer)t!).Stop(); Trim(); }, Dispatcher).Start();

@@ -33,6 +33,11 @@
     <SelfContained>true</SelfContained>
   </PropertyGroup>
 
+  <!-- Bilder für README und Webseite (Workflow bilder.yml): -p:Shots=true → erfundene Termine, siehe Shots.cs -->
+  <PropertyGroup Condition="'$(Shots)' == 'true'">
+    <DefineConstants>$(DefineConstants);SHOTS</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Tagwerk.Core\Tagwerk.Core.csproj" />
     <Resource Include="..\..\build-res\icon.ico" Link="Assets\icon.ico" />
