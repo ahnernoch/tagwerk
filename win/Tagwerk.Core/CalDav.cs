@@ -33,10 +33,6 @@ public sealed class CalDavClient
 
     /// <summary>Name für Kalender ohne Namen.</summary>
     public string DefaultName { get; init; } = "iCloud";
-    /// <summary>Hauptkalender (Google): wird ergänzt, wenn er in der Liste des Servers fehlt.</summary>
-    public Uri? Primary { get; init; }
-    /// <summary>Warum der Hauptkalender nicht ergänzt werden konnte (null = alles gut).</summary>
-    public string? PrimaryError { get; private set; }
     public string UnauthorizedMessage { get; init; } = "Anmeldung fehlgeschlagen – Apple-ID oder app-spezifisches Passwort falsch?";
 
     public CalDavClient(HttpClient http, string user, string pass, Uri? server = null)
@@ -127,36 +123,14 @@ public sealed class CalDavClient
     /// <summary>Alle Kalender mit Terminen (VEVENT).</summary>
     public async Task<List<(string Url, string Name, string? Color, string? CTag)>> CalendarsAsync(CancellationToken ct = default)
     {
-        const string props =
+        var h = await HomeAsync(ct);
+        var (doc, url) = await Xml("PROPFIND", h,
             """
             <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:a="http://apple.com/ns/ical/">
               <d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><cs:getctag/><c:supported-calendar-component-set/></d:prop>
             </d:propfind>
-            """;
-        var h = await HomeAsync(ct);
-        var (doc, url) = await Xml("PROPFIND", h, props, 1, ct);
-        var list = ParseCalendars(doc, url, DefaultName);
-        PrimaryError = null;
-        if (Primary != null && !list.Any(c => SameCalendar(c.Url, Primary.AbsoluteUri)))
-        {
-            // direkt nach dem Hauptkalender fragen; klappt das nicht, bleiben die anderen Kalender trotzdem da
-            try
-            {
-                var (d, u) = await Xml("PROPFIND", Primary, props, 0, ct);
-                var main = ParseCalendars(d, u, DefaultName);
-                if (main.Count > 0) list.Insert(0, main[0]);
-                else PrimaryError = "Google liefert den Hauptkalender nicht";
-            }
-            catch (DavException e) when (!e.Relogin) { PrimaryError = "Google-Hauptkalender: " + e.Message; }
-        }
-        return list;
-    }
-
-    /// <summary>Gleiche Kalenderadresse? (%40 = @, Groß/Klein, Schrägstrich am Ende, googlemail.com = gmail.com)</summary>
-    internal static bool SameCalendar(string a, string b)
-    {
-        static string N(string u) => Uri.UnescapeDataString(u).TrimEnd('/').ToLowerInvariant().Replace("@googlemail.com", "@gmail.com");
-        return N(a) == N(b);
+            """, 1, ct);
+        return ParseCalendars(doc, url, DefaultName);
     }
 
     /// <summary>Eigene Kalenderadressen (calendar-user-address-set, ohne „mailto:“).</summary>

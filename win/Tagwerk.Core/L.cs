@@ -51,8 +51,6 @@ public static partial class L
         (new(@"^Server antwortet mit (\d+)$", RegexOptions.Singleline), "Server responded with {0}"),
         (new(@"^Abo nicht erreichbar \((\d+)\)$", RegexOptions.Singleline), "Subscription not reachable ({0})"),
         (new(@"^Google antwortet mit (\d+)$", RegexOptions.Singleline), "Google responded with {0}"),
-        (new(@"^Google liefert den Hauptkalender nicht$", RegexOptions.Singleline), "Google does not return the main calendar"),
-        (new(@"^Google-Hauptkalender: (.*)$", RegexOptions.Singleline), "Google main calendar: {0}"),
         (new(@"^Google: (.*)$", RegexOptions.Singleline), "Google: {0}"),
         (new(@"^Google-Anmeldung fehlgeschlagen: (.*)$", RegexOptions.Singleline), "Google sign-in failed: {0}"),
         (new(@"^Google-Kalender nicht erreichbar: (.*) \(CalDAV-API im Google-Projekt aktiviert\?\)$", RegexOptions.Singleline), "Google Calendar not reachable: {0} (is the CalDAV API enabled in the Google project?)"),

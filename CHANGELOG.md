@@ -19,8 +19,7 @@
 - **Shortcuts:** new event is now `Ctrl+N` (was `N`), sync is `F5` (was `R`), and `Ctrl+,` opens the settings.
 
 ### Known issues
-- **Google: your main calendar can be missing** from the list, while your other Google calendars are shown. A fix is being tested. Until then, 1.6.8 remains available.
-- If iCloud and Google use the same email address, their calendars appear in one group.
+- If iCloud and Google use the same email address, their calendars appear in one group. This only affects the headings; all calendars are there.
 - The pop-up calendar in the date fields is still light in dark mode.
 
 ## 1.6.8

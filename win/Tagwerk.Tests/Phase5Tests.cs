@@ -93,8 +93,8 @@ public class Phase5Tests
     }
 }
 
-/// <summary>Google-Server, dessen Kalenderliste den Hauptkalender nicht enthält.</summary>
-class FakeGoogle(bool primaryOk, bool listed = false) : HttpMessageHandler
+/// <summary>Simulierter Google-Server mit Hauptkalender und einem weiteren Kalender.</summary>
+class FakeGoogle : HttpMessageHandler
 {
     const string Cal = "<propstat><prop><resourcetype><collection/><C:calendar/></resourcetype><displayname>{0}</displayname></prop><status>HTTP/1.1 200 OK</status></propstat>";
     static HttpResponseMessage Xml(string inner) => new((System.Net.HttpStatusCode)207)
@@ -108,15 +108,13 @@ class FakeGoogle(bool primaryOk, bool listed = false) : HttpMessageHandler
         if (url.StartsWith("https://oauth2.googleapis.com/"))
             return new(System.Net.HttpStatusCode.OK) { Content = new StringContent("{\"access_token\":\"t\",\"expires_in\":3600}") };
         Assert.Equal("Bearer t", req.Headers.GetValues("Authorization").Single());
-        if (url.EndsWith("/me@gmail.com/events/"))
-            return primaryOk ? Xml("<response><href>/caldav/v2/me%40gmail.com/events/</href>" + string.Format(Cal, "me@gmail.com") + "</response>") : new(System.Net.HttpStatusCode.Forbidden);
         if (url.EndsWith("/caldav/v2/"))
             return Xml("<response><href>/caldav/v2/</href><propstat><prop><current-user-principal><href>/caldav/v2/me%40gmail.com/user</href></current-user-principal></prop></propstat></response>");
         if (url.EndsWith("/user"))
             return Xml("<response><href>/caldav/v2/me%40gmail.com/user</href><propstat><prop><C:calendar-home-set><href>/caldav/v2/me%40gmail.com/</href></C:calendar-home-set></prop></propstat></response>");
         if (url.EndsWith("/me@gmail.com/"))
             return Xml("<response><href>/caldav/v2/abfall%40group.calendar.google.com/events/</href>" + string.Format(Cal, "Abfallkalender") + "</response>"
-                + (listed ? "<response><href>/caldav/v2/me@gmail.com/events</href>" + string.Format(Cal, "me@gmail.com") + "</response>" : ""));
+                + "<response><href>/caldav/v2/me@gmail.com/events</href>" + string.Format(Cal, "me@gmail.com") + "</response>");
         return new(System.Net.HttpStatusCode.NotFound);
     }
 }
@@ -131,28 +129,12 @@ public class GoogleKalenderTests
     }
 
     [Fact]
-    public async Task HauptkalenderWirdErgaenzt()
+    public async Task HauptkalenderUndGruppe()
     {
-        var s = new SyncService(new Store(), http: new HttpClient(new FakeGoogle(true)));
+        var s = new SyncService(new Store(), http: new HttpClient(new FakeGoogle()));
         var cals = await s.LoadCalendarsAsync();
-        Assert.Equal(["Google", "Abfallkalender"], cals.Select(c => c.Name));
+        Assert.Equal(["Abfallkalender", "Google"], cals.Select(c => c.Name)); // Hauptkalender ohne eigenen Namen heißt wie die Adresse
         Assert.All(cals, c => Assert.Equal("Google", c.AccountLabel));
-        Assert.Empty(s.Errors);
-    }
-
-    [Fact]
-    public async Task HauptkalenderNichtDoppelt()
-    {
-        var s = new SyncService(new Store(), http: new HttpClient(new FakeGoogle(true, listed: true)));
-        Assert.Equal(["Abfallkalender", "Google"], (await s.LoadCalendarsAsync()).Select(c => c.Name));
-    }
-
-    [Fact]
-    public async Task HauptkalenderFehlerLaesstAndereStehen()
-    {
-        var s = new SyncService(new Store(), http: new HttpClient(new FakeGoogle(false)));
-        Assert.Equal(["Abfallkalender"], (await s.LoadCalendarsAsync()).Select(c => c.Name));
-        Assert.Contains("403", s.Errors["g1"]);
     }
 }
 

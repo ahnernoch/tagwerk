@@ -15,7 +15,7 @@ Geprüft 2026-12-29 anhand der Google-Hilfeseiten (Links unten).
 - [x] App kann einen eingebauten Schlüssel nutzen (`GoogleAuth.BuiltIn`); ein eigener Schlüssel geht vor.
 - [x] Startseite und Datenschutzseite beschreiben die Google-Nutzung.
 - [x] Entscheidung: zuerst `ahnernoch.github.io` versuchen (keine eigene Domain)
-- Test 2026-12-29: Anmeldung klappt, Abfallkalender und Email Events kommen an, der Hauptkalender fehlte (nicht in Googles Liste). Behoben: Tagwerk fragt ihn direkt ab (`/caldav/v2/<E-Mail>/events/`). Muss der Nutzer bestätigen.
+- Test 2026-12-29: Anmelden und Lesen klappen mit echtem Konto (der Hauptkalender heißt beim Nutzer „Email Events“). Schreiben und Einladen noch nicht bestätigt.
 - [ ] Google in 2.0 mit echtem Konto testen (anmelden, Termin anlegen/ändern/löschen, einladen) – vorher nichts einreichen
 - [ ] Testen, ob CalDAV mit `calendar.events` statt `calendar` geht (Google verlangt den kleinstmöglichen Scope und eine Begründung, warum weniger nicht reicht)
 - [x] Search Console: `https://ahnernoch.github.io/` und `/tagwerk/` bestätigt (2026-12-29). Die Bestätigungsdatei liegt im Repo `ahnernoch/ahnernoch.github.io` – nicht löschen.
