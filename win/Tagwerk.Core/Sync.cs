@@ -58,7 +58,7 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
     async Task<string> GoogleAuthHeader(Account a, CancellationToken ct)
     {
         if (bearer.TryGetValue(a.Id, out var b) && b.exp > DateTime.UtcNow.AddMinutes(1)) return "Bearer " + b.token;
-        var app = googleApp ?? throw new DavException("Google-Zugangsschlüssel fehlt");
+        var app = GoogleApp ?? throw new DavException("Google-Zugangsschlüssel fehlt");
         try
         {
             var (token, exp) = await GoogleAuth.AccessAsync(app, a.Pass, http, ct);
@@ -69,12 +69,18 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
         catch (DavException e) when (e.Relogin) { Relogin.Add(a.Id); throw; }
     }
 
+    /// <summary>Hauptkalender eines Google-Kontos (Kalender-Id = E-Mail-Adresse).</summary>
+    Uri GooglePrimary(Account a) => new(GoogleServer ?? GoogleAuth.CalDav, Uri.EscapeDataString(a.User) + "/events/");
+
+    /// <summary>Überschrift eines Kontos: „iCloud“/„Google“, bei mehreren gleicher Art mit Adresse (dieselbe Adresse kann es bei beiden geben).</summary>
+    string Title(Account a) => (a.IsGoogle ? "Google" : "iCloud") + (accounts.Count(x => x.Kind == a.Kind) > 1 ? " · " + a.User : "");
+
     CalDavClient Client(Account a)
     {
         if (!clients.TryGetValue(a.Id, out var c))
             clients[a.Id] = c = a.IsGoogle
                 ? new CalDavClient(http, ct => GoogleAuthHeader(a, ct), GoogleServer ?? GoogleAuth.CalDav)
-                    { DefaultName = "Google", UnauthorizedMessage = "Google lehnt die Anmeldung ab – bitte Google-Konto neu verbinden" }
+                    { DefaultName = "Google", Primary = GooglePrimary(a), UnauthorizedMessage = "Google lehnt die Anmeldung ab – bitte Google-Konto neu verbinden" }
                 : new CalDavClient(http, a.User, a.Pass, server);
         return c;
     }
@@ -110,7 +116,7 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
     /// <summary>Google-Konto im Browser anmelden, prüfen und speichern (auch zum Neu-Anmelden).</summary>
     public async Task<string> AddGoogleAsync(Action<string> openBrowser, CancellationToken ct = default)
     {
-        var app = googleApp ?? throw new DavException("Zuerst den Google-Zugangsschlüssel eintragen");
+        var app = GoogleApp ?? throw new DavException("Zuerst den Google-Zugangsschlüssel eintragen");
         var (email, refresh) = await GoogleAuth.SignInAsync(app, openBrowser, http, ct);
         var acc = new Account(Guid.NewGuid().ToString("N")[..8], "google", email, refresh);
         try { await Client(acc).CalendarsAsync(ct); }
@@ -268,7 +274,9 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
             {
                 var cals = await Client(a).CalendarsAsync(ct);
                 Errors.Remove(a.Id);
-                list.AddRange(cals.Select(c => new CalendarInfo(c.Url, c.Name, c.Color ?? (a.IsGoogle ? "#1a73e8" : "#a259d9"), a.Id, a.Label, a.Kind, false) { CTag = c.CTag }));
+                if (Client(a).PrimaryError is { } pe) Errors[a.Id] = pe;
+                // der Google-Hauptkalender heißt ab Werk wie die E-Mail-Adresse
+                list.AddRange(cals.Select(c => new CalendarInfo(c.Url, a.IsGoogle && c.Name.Equals(a.User, StringComparison.OrdinalIgnoreCase) ? "Google" : c.Name, c.Color ?? (a.IsGoogle ? "#1a73e8" : "#a259d9"), a.Id, Title(a), a.Kind, false) { CTag = c.CTag }));
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -277,7 +285,7 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
                 list.AddRange(Calendars.Where(c => c.AccountId == a.Id && c.Kind != "birthdays"));
             }
             if (await BirthdaysOf(a, force, ct) != null)
-                list.Add(new CalendarInfo(BdayPrefix + a.Id, L.T("Geburtstage"), "#30a46c", a.Id, a.Label, "birthdays", true));
+                list.Add(new CalendarInfo(BdayPrefix + a.Id, L.T("Geburtstage"), "#30a46c", a.Id, Title(a), "birthdays", true));
             return list;
         });
         var all = (await Task.WhenAll(tasks)).SelectMany(x => x).ToList();

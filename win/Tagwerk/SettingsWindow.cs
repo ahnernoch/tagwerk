@@ -267,10 +267,7 @@ public sealed class SettingsWindow : Window
         if (sync.Calendars.Count == 0) { body.Children.Add(Hint(L.T("Erst unter „Konten“ einen Kalender verbinden."))); return; }
         foreach (var grp in sync.Calendars.GroupBy(c => c.AccountLabel))
         {
-            var acc = sync.Accounts.FirstOrDefault(a => a.Label == grp.Key);
-            string head = acc == null ? grp.Key
-                : sync.Accounts.Count(a => a.Kind == acc.Kind) > 1 ? $"{(acc.IsGoogle ? "Google" : "iCloud")} · {acc.Label}" : acc.IsGoogle ? "Google" : "iCloud";
-            Sub(head);
+            Sub(grp.Key);
             var g = Group();
             foreach (var c in grp) Row(g, CalName(c), Swatches(c));
         }
