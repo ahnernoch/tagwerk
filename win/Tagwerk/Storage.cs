@@ -125,7 +125,13 @@ public sealed class UiPrefs
 
     public void Save()
     {
-        try { System.IO.File.WriteAllText(PathOf, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
+        try
+        {
+            // erst daneben schreiben, dann ersetzen: ein Abbruch (Herunterfahren) lässt die alte Datei heil
+            var tmp = PathOf + ".tmp";
+            System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            System.IO.File.Move(tmp, PathOf, true);
+        }
         catch { /* nicht schlimm */ }
     }
 }

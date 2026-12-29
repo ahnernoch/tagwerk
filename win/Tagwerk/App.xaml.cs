@@ -215,6 +215,13 @@ public partial class App : Application
         Current.Shutdown();
     }
 
+    /// <summary>Windows fährt herunter oder meldet ab: Fensterlage noch sichern.</summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        main?.SavePlacement();
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         tray?.Dispose();

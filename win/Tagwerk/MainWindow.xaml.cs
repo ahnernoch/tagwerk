@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     readonly DispatcherTimer toastTimer = new() { Interval = TimeSpan.FromSeconds(7) };
     double? panelShiftLeft; // um so viel wurde das Fenster für die Termin-Spalte nach links geschoben
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMinutes(5) };
+    readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     DateTime cursor = DateTime.Today; // ausgewählter Tag (Monatsansicht: sein Monat)
     ViewKind view;
     readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -76,6 +77,11 @@ public partial class MainWindow : Window
             timer.Start();
         };
         PreviewKeyDown += OnKey;
+        // Lage und Größe laufend merken: beim Herunterfahren von Windows wird OnClosing nicht aufgerufen
+        placementTimer.Tick += (_, _) => SavePlacement();
+        LocationChanged += (_, _) => PlacementChanged();
+        SizeChanged += (_, _) => PlacementChanged();
+        StateChanged += (_, _) => PlacementChanged();
     }
 
     void ApplyPrefs()
@@ -861,27 +867,48 @@ public partial class MainWindow : Window
 
     void RestorePlacement()
     {
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (prefs.Width is { } w && prefs.Height is { } h && prefs.Left is { } l && prefs.Top is { } t)
         {
-            // nur übernehmen, wenn das Fenster auf dem Bildschirm liegt
+            // Größe immer, Lage nur übernehmen, wenn das Fenster auf dem Bildschirm liegt
+            Width = w; Height = h;
             var vs = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
             if (vs.IntersectsWith(new Rect(l, t, w, h)))
             {
                 WindowStartupLocation = WindowStartupLocation.Manual;
-                Left = l; Top = t; Width = w; Height = h;
+                Left = l; Top = t;
             }
         }
-        else WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (prefs.Maximized) WindowState = WindowState.Maximized;
+    }
+
+    void PlacementChanged()
+    {
+        if (!IsLoaded) return;
+        placementTimer.Stop();
+        placementTimer.Start();
+    }
+
+    /// <summary>Lage und Größe speichern (ohne die Verbreiterung durch die offene Termin-Spalte).</summary>
+    public void SavePlacement()
+    {
+        placementTimer.Stop();
+        var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        if (!r.IsEmpty && double.IsFinite(r.Left + r.Top + r.Width + r.Height))
+        {
+            if (panelShiftLeft is { } shift)
+                r = new Rect(r.Left + shift, r.Top, Math.Max(MinWidth, r.Width - PanelWidth), r.Height);
+            prefs.Left = r.Left; prefs.Top = r.Top; prefs.Width = r.Width; prefs.Height = r.Height;
+        }
+        // minimiert: „maximiert“ von vorher behalten
+        if (WindowState != WindowState.Minimized) prefs.Maximized = WindowState == WindowState.Maximized;
+        prefs.Save();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         if (Panel.Visibility == Visibility.Visible) ClosePanel();
-        var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-        prefs.Left = r.Left; prefs.Top = r.Top; prefs.Width = r.Width; prefs.Height = r.Height;
-        prefs.Maximized = WindowState == WindowState.Maximized;
-        prefs.Save();
+        SavePlacement();
         // Schließen = Fenster wirklich schließen (gibt Speicher frei); Hinweise und Widget laufen in App/Background weiter.
         // Beim nächsten Öffnen wird es neu erstellt.
         base.OnClosing(e);
@@ -890,6 +917,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         timer.Stop();
+        placementTimer.Stop();
         toastTimer.Stop();
         searchTimer.Stop();
         cache.Clear();

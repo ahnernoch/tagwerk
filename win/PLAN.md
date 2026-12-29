@@ -105,6 +105,9 @@ Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis 
   - RAM (2026-12-24, gemessen 68 MB mit Fenster): Hauptfenster wird beim Schließen wirklich geschlossen (statt versteckt) und beim Öffnen neu erstellt,
     danach GC + Arbeitsspeicher an Windows zurück (auch 20 s nach Start mit --hidden); ConcurrentGarbageCollection und TieredPGO aus.
     Standard-Hinweis auch „1 Tag vorher“.
+  - Fenstergröße nach Neustart (2026-12-29): Lage/Größe werden laufend (0,6 s nach Änderung) und beim Herunterfahren gespeichert, nicht mehr nur beim Schließen;
+    Größe bleibt auch, wenn der gemerkte Bildschirm fehlt.
+    - [ ] Auf dem PC testen: Größe ändern, Fenster offen lassen, Windows neu starten → gleiche Größe
 
 ## Microsoft Store (ab 2026-12-24)
 - CI baut zusätzlich `Tagwerk.msix` (Job `store`, liegt bei nativ-test): `-p:Store=true` → TFM net10.0-windows10.0.19041.0, self-contained (~68 MB),
