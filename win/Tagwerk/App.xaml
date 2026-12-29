@@ -53,6 +53,12 @@
         <Setter Property="Background" Value="{DynamicResource Accent}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         <Setter Property="Foreground" Value="White"/>
+        <!-- eigener TextBlock: der allgemeine TextBlock-Stil würde sonst die dunkle Textfarbe setzen -->
+        <Setter Property="ContentTemplate">
+          <Setter.Value>
+            <DataTemplate><TextBlock Text="{Binding}" Foreground="White"/></DataTemplate>
+          </Setter.Value>
+        </Setter>
       </Style>
       <Style x:Key="Ghost" TargetType="Button" BasedOn="{StaticResource Btn}">
         <Setter Property="Background" Value="Transparent"/>

@@ -64,18 +64,27 @@ static class Shots
     {
         TextOptions.SetTextFormattingMode(w, TextFormattingMode.Ideal);
         await Task.Delay(2500);
+        // Inhalt aus dem Fenster nehmen: im Fenster gilt immer dessen Größe
         var c = (FrameworkElement)w.Content;
-        for (int i = 0; i < 3; i++)
+        w.Content = null;
+        var host = new System.Windows.Controls.Border { Child = c, Resources = w.Resources, UseLayoutRounding = true, Width = width, Height = height };
+        System.Windows.Documents.TextElement.SetFontFamily(host, w.FontFamily);
+        System.Windows.Documents.TextElement.SetFontSize(host, w.FontSize);
+        TextOptions.SetTextFormattingMode(host, TextFormattingMode.Ideal);
+        for (int i = 0; i < 4; i++)
         {
-            c.Measure(new Size(width, height));
-            c.Arrange(new Rect(0, 0, width, height));
-            c.UpdateLayout();
+            host.Measure(new Size(width, height));
+            host.Arrange(new Rect(0, 0, width, height));
+            host.UpdateLayout();
+            await Task.Delay(300); // Ansichten zeichnen nach einer Größenänderung verzögert neu
         }
         var bmp = new RenderTargetBitmap((int)width * 2, (int)height * 2, 192, 192, PixelFormats.Pbgra32);
         var bg = new DrawingVisual();
         using (var dc = bg.RenderOpen()) dc.DrawRectangle(w.Background, null, new Rect(0, 0, width, height));
         bmp.Render(bg);
-        bmp.Render(c);
+        bmp.Render(host);
+        host.Child = null;
+        w.Content = c;
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(bmp));
         using var f = File.Create(Path.Combine(Out, name + ".png"));
