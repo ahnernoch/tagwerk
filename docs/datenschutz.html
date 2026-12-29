@@ -25,17 +25,21 @@ It is transferred directly between Google and the user's PC.</p>
 
 <h2>Storage</h2>
 <p>The sign-in token (refresh token) is stored only on the user's PC, encrypted with Windows data protection (DPAPI).
-Events are not stored permanently; they are loaded from Google as needed.</p>
+Events are kept in memory only and loaded from Google as needed.
+Names and email addresses of people you invite are remembered in a settings file on the PC to suggest them next time.</p>
 
 <h2>Sharing</h2>
 <p>Google user data is not sold, not shared with third parties, not used for advertising and not used to train AI models.
 Use of the data complies with the
 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
-including the Limited Use requirements.</p>
+including the Limited Use requirements. When you invite someone, Google sends the invitation to that person on your behalf.</p>
 
 <h2>Revoking access</h2>
-<p>Access can be revoked at any time in Tagwerk (⚙ → Accounts → Remove) or at
+<p>Removing the account in Tagwerk (⚙ → Accounts → Remove) deletes the sign-in token from the PC. To revoke the access itself, open
 <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+<h2>Contact</h2>
+<p>Questions about privacy: <a href="https://github.com/ahnernoch/tagwerk/issues">github.com/ahnernoch/tagwerk/issues</a></p>
 
 <hr style="margin:40px 0">
 <div id="de" lang="de">
@@ -55,17 +59,21 @@ die der Nutzer selbst vornimmt, an Google zurückzuschreiben. Sie werden direkt 
 
 <h2>Speicherung</h2>
 <p>Der Anmeldeschlüssel (Refresh-Token) wird mit der Windows-Verschlüsselung (DPAPI) nur auf dem PC des Nutzers gespeichert.
-Termine werden nicht dauerhaft gespeichert, sondern bei Bedarf neu von Google geladen.</p>
+Termine liegen nur im Arbeitsspeicher und werden bei Bedarf neu von Google geladen.
+Namen und E-Mail-Adressen eingeladener Personen merkt sich Tagwerk in einer Einstellungsdatei auf dem PC, um sie beim nächsten Mal vorzuschlagen.</p>
 
 <h2>Weitergabe</h2>
 <p>Google-Nutzerdaten werden nicht verkauft, nicht an Dritte weitergegeben, nicht für Werbung genutzt und nicht zum Trainieren
 von KI-Modellen verwendet. Die Nutzung entspricht der
 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>
-einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“).</p>
+einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“). Lädst du jemanden ein, verschickt Google die Einladung in deinem Auftrag.</p>
 
 <h2>Zugriff widerrufen</h2>
-<p>Der Zugriff kann jederzeit in Tagwerk (⚙ → Konten → Entfernen) oder unter
-<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> widerrufen werden.</p>
+<p>„Entfernen“ in Tagwerk (⚙ → Konten) löscht den Anmeldeschlüssel vom PC. Den Zugriff selbst widerrufst du unter
+<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+<h2>Kontakt</h2>
+<p>Fragen zum Datenschutz: <a href="https://github.com/ahnernoch/tagwerk/issues">github.com/ahnernoch/tagwerk/issues</a></p>
 </div>
 </body>
 </html>

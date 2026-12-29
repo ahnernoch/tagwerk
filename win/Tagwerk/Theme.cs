@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 namespace Tagwerk;
 
-/// <summary>Hell/Dunkel wie in src/index.css (morgen.so-Stil).</summary>
+/// <summary>Hell/Dunkel (morgen.so-Stil).</summary>
 public static class Theme
 {
     public static bool Dark { get; private set; }

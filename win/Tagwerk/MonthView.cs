@@ -8,7 +8,7 @@ using Tagwerk.Core;
 
 namespace Tagwerk;
 
-/// <summary>Monatsansicht: 6 Wochenzeilen, Termine als Streifen in Spuren (wie src/MonthView.tsx).</summary>
+/// <summary>Monatsansicht: 6 Wochenzeilen, Termine als Streifen in Spuren.</summary>
 public sealed class MonthView : UserControl
 {
     const double Lane = 21; // Höhe einer Spur (19 + 2 Abstand)

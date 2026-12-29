@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace Tagwerk.Core;
 
 /// <summary>
-/// Google-Anmeldung für Desktop-Programme (wie server/google.ts): Browser + lokale Rücksprungadresse + PKCE.
+/// Google-Anmeldung für Desktop-Programme: Browser + lokale Rücksprungadresse + PKCE.
 /// Liefert einen Refresh-Token; daraus holt <see cref="AccessAsync"/> jeweils für eine Stunde einen Zugangs-Token.
 /// </summary>
 public static class GoogleAuth
@@ -17,6 +17,13 @@ public static class GoogleAuth
     const string TokenUrl = "https://oauth2.googleapis.com/token";
 
     static string B64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>Eingebauter Schlüssel (nur in offiziellen Builds, siehe Tagwerk.Core.csproj); null = jeder braucht einen eigenen.</summary>
+    public static readonly GoogleApp? BuiltIn = Meta("GoogleClientId") is { } id && Meta("GoogleClientSecret") is { } secret ? new(id, secret) : null;
+
+    static string? Meta(string key) => typeof(GoogleAuth).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        .OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;
 
     /// <summary>Client-ID und -Schlüssel aus der heruntergeladenen client_secret_….json.</summary>
     public static GoogleApp ParseClientJson(string json)

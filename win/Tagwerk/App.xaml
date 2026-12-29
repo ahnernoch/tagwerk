@@ -4,7 +4,7 @@
              ShutdownMode="OnExplicitShutdown">
   <Application.Resources>
     <ResourceDictionary>
-      <!-- Farben: werden von Theme.Apply gesetzt (hell/dunkel, wie src/index.css) -->
+      <!-- Farben: werden von Theme.Apply gesetzt (hell/dunkel) -->
       <SolidColorBrush x:Key="Bg" Color="#f7f6f3"/>
       <SolidColorBrush x:Key="Panel" Color="#ffffff"/>
       <SolidColorBrush x:Key="Line" Color="#e7e5e0"/>

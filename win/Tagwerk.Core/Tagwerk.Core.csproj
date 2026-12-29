@@ -12,6 +12,12 @@
     <PackageReference Include="Ical.Net" Version="5.2.4" />
   </ItemGroup>
 
+  <!-- Eingebauter Google-Schlüssel: kommt beim Bauen aus GitHub-Secrets (Umgebungsvariablen), steht nie im Repo -->
+  <ItemGroup Condition="'$(GoogleClientId)' != '' And '$(GoogleClientSecret)' != ''">
+    <AssemblyMetadata Include="GoogleClientId" Value="$(GoogleClientId)" />
+    <AssemblyMetadata Include="GoogleClientSecret" Value="$(GoogleClientSecret)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Tagwerk.Tests" />
   </ItemGroup>

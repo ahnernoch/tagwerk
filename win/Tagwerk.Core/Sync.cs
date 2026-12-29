@@ -45,9 +45,10 @@ public sealed class SyncService(IAccountStore store, ISubStore? subStore = null,
 
     // ---------- Google ----------
     GoogleApp? googleApp = store.LoadGoogleApp();
+    /// <summary>Eigener Schlüssel, sonst der eingebaute (Anmeldungen hängen am Schlüssel, darum geht ein vorhandener eigener vor).</summary>
     public GoogleApp? GoogleApp
     {
-        get => googleApp;
+        get => googleApp ?? GoogleAuth.BuiltIn;
         set { googleApp = value; store.SaveGoogleApp(value); }
     }
     readonly Dictionary<string, (string token, DateTime exp)> bearer = new();

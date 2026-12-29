@@ -8,7 +8,7 @@ using Tagwerk.Core;
 
 namespace Tagwerk;
 
-/// <summary>Einstellungen (wie src/Settings.tsx): Konten und Allgemein. Kalenderfarben/-namen gibt es per Rechtsklick in der Seitenleiste.</summary>
+/// <summary>Einstellungen: Konten und Allgemein. Kalenderfarben/-namen gibt es per Rechtsklick in der Seitenleiste.</summary>
 public sealed class SettingsWindow : Window
 {
     readonly SyncService sync = App.Sync;

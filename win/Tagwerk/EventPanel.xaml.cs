@@ -8,7 +8,7 @@ using Tagwerk.Core;
 
 namespace Tagwerk;
 
-/// <summary>Termin-Spalte rechts: ansehen, anlegen, ändern, löschen (wie src/Dialogs.tsx).</summary>
+/// <summary>Termin-Spalte rechts: ansehen, anlegen, ändern, löschen.</summary>
 public partial class EventPanel : UserControl
 {
     static readonly (Repeat r, string label)[] Repeats =

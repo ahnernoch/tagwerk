@@ -1,9 +1,9 @@
-name: Nativ (C#/WPF)
+name: Test build
 
-# Testversion des nativen Neubaus: bei jedem Push auf den Branch nativ (Ordner win/)
+# Testversion (Release „nativ-test“): bei jedem Push auf main mit Änderungen an der App
 on:
   push:
-    branches: [nativ]
+    branches: [main]
     paths: [win/**, build-res/**, .github/workflows/nativ.yml]
   workflow_dispatch:
 
@@ -23,6 +23,9 @@ jobs:
       - name: Tests
         run: dotnet test win/Tagwerk.Tests -c Release
       - name: Build
+        env:
+          GoogleClientId: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GoogleClientSecret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: dotnet publish win/Tagwerk -c Release -r win-x64 -o out
       - uses: actions/upload-artifact@v4
         with:
@@ -61,6 +64,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Build (Store)
+        env:
+          GoogleClientId: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GoogleClientSecret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: dotnet publish win/Tagwerk -c Release -r win-x64 -p:Store=true -o pkg
       - name: MSIX packen
         shell: pwsh

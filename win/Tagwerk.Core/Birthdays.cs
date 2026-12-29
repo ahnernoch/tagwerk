@@ -5,7 +5,7 @@ namespace Tagwerk.Core;
 public sealed record Birthday(string Uid, string Name, int Month, int Day, int? Year);
 
 /// <summary>
-/// Geburtstage aus den iCloud-Kontakten (wie server/birthdays.ts). iCloud gibt seinen Geburtstagskalender
+/// Geburtstage aus den iCloud-Kontakten. iCloud gibt seinen Geburtstagskalender
 /// nicht per CalDAV heraus – darum wie am iPhone aus BDAY der Kontakte erzeugen.
 /// </summary>
 public static partial class Birthdays

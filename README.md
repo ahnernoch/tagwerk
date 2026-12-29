@@ -76,7 +76,7 @@ Details: [Privacy policy](https://ahnernoch.github.io/tagwerk/datenschutz.html).
 - Windows (x64) only. The program is not signed.
 
 ## Development
-Since 2.0 Tagwerk is a native app in C# / WPF (.NET 10), in the folder `win/`. Requires the .NET 10 SDK.
+Tagwerk is a native app in C# / WPF (.NET 10), in the folder `win/`. Requires the .NET 10 SDK.
 
 ```
 dotnet test win/Tagwerk.Tests                               # logic tests (also run on Linux)
@@ -85,7 +85,7 @@ dotnet publish win/Tagwerk -c Release -r win-x64 -o out     # out/Tagwerk.exe (o
 
 Pushing a tag `v*` creates a release automatically; the release notes come from [CHANGELOG.md](CHANGELOG.md).
 
-The old Electron version (1.x) is still in `src/`, `server/` and `electron/`.
+The old Electron version (1.x) is available under the tag [v1.6.8](https://github.com/ahnernoch/tagwerk/tree/v1.6.8).
 
 ## License
 [MIT](LICENSE) – free to use, change and share, also commercially.

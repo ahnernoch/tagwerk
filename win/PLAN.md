@@ -1,7 +1,7 @@
 # Tagwerk nativ (C# / WPF) – Plan
 
 Ziel: Tagwerk ohne Electron/Browser. Ziel-RAM ~20–40 MB, Download wenige MB.
-Die Electron-Version (1.6.x, Ordner src/ server/ electron/) bleibt nutzbar, bis die native Version gleichwertig ist.
+Erledigt mit 2.0.0. Die Electron-Version ist aus dem Repo entfernt (2026-12-29), nachzulesen im Tag `v1.6.8`; Verweise auf `src/…` unten meinen diesen Stand.
 
 ## Entscheidungen
 - **C# / WPF, .NET 10** (LTS). Gebaut wird auf dem Homeserver (`~/.dotnet/dotnet build -p:EnableWindowsTargeting=true`) und in GitHub Actions (windows-latest) für das Release.

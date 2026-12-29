@@ -3,7 +3,7 @@ namespace Tagwerk.Core;
 public static class DayLayout
 {
     /// <summary>
-    /// Überlappende Termine eines Tages nebeneinander legen (wie layoutDay in CalendarView.tsx):
+    /// Überlappende Termine eines Tages nebeneinander legen:
     /// je Gruppe sich überschneidender Termine bekommt jeder eine Spalte, Cols = Spalten der Gruppe.
     /// </summary>
     public static Dictionary<T, (int Col, int Cols)> Columns<T>(IEnumerable<T> items, Func<T, DateTime> start, Func<T, DateTime> end)

@@ -10,7 +10,7 @@ using Tagwerk.Core;
 
 namespace Tagwerk;
 
-/// <summary>Desktop-Widget: die nächsten Termine (wie src/Widget.tsx).</summary>
+/// <summary>Desktop-Widget: die nächsten Termine.</summary>
 public partial class WidgetWindow : Window
 {
     readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(30) };

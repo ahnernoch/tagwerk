@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Tagwerk.Core;
 
-/// <summary>Fällige Hinweise (Windows-Benachrichtigungen), wie in electron/main.ts.</summary>
+/// <summary>Fällige Hinweise (Windows-Benachrichtigungen).</summary>
 public static class Reminders
 {
     public sealed record Due(CalEvent Event, int Minutes, DateTime At);
@@ -44,7 +44,7 @@ public static class Reminders
     }
 }
 
-/// <summary>Liste für das Desktop-Widget: die nächsten Termine, nach Tagen gruppiert (wie src/Widget.tsx).</summary>
+/// <summary>Liste für das Desktop-Widget: die nächsten Termine, nach Tagen gruppiert.</summary>
 public static class Agenda
 {
     public sealed record Group(DateTime Day, string Label, List<CalEvent> Events);

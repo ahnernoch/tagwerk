@@ -9,7 +9,7 @@ using Tagwerk.Core;
 
 namespace Tagwerk;
 
-/// <summary>Woche / 3 Tage / Tag: Zeitraster mit Ganztägig-Zeile (wie src/CalendarView.tsx).</summary>
+/// <summary>Woche / 3 Tage / Tag: Zeitraster mit Ganztägig-Zeile.</summary>
 public sealed class WeekView : UserControl
 {
     public const double HourPx = 48;
