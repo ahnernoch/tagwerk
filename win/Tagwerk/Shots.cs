@@ -47,7 +47,7 @@ static class Shots
             main.ShotWeek();
             await Snap(main, "woche", 1440, 880);
             main.ShotEvent("Lunch with Lisa");
-            await Snap(main, "termin", 1440, 880);
+            await Snap(main, "termin", 1820, 880);
             main.ShotMonth();
             await Snap(main, "monat", 1440, 880);
             await Snap(widget, "widget", 300, 380);

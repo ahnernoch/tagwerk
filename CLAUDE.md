@@ -6,4 +6,5 @@
 - Entwickelt wird auf `main` (jeder Push mit App-Änderung baut die Testversion `nativ-test`). **Zuerst `win/PLAN.md` lesen** (Entscheidungen, Phasen, Stand) und den Stand dort nach jeder Sitzung abhaken.
 - .NET: `~/.dotnet/dotnet` (nicht im PATH), bauen mit `-p:EnableWindowsTargeting=true`.
 - `gh` ist nicht installiert; Actions-Status per `curl https://api.github.com/repos/ahnernoch/tagwerk/actions/runs`.
+- Bilder für README und Webseite: Workflow `bilder.yml` (startet bei Änderung an `win/Tagwerk/Shots.cs`, erfundene Termine) legt sie auf den Branch `bilder`; ansehen, dann nach `docs/bilder` auf main übernehmen.
 - Google-Freigabe: Ablauf und Stand in `win/GOOGLE.md`. Der eingebaute Schlüssel kommt aus den GitHub-Secrets `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, nie ins Repo schreiben (Google-Bedingungen).
