@@ -14,11 +14,14 @@ Geprüft 2026-12-29 anhand der Google-Hilfeseiten (Links unten).
 ## Schritte
 - [x] App kann einen eingebauten Schlüssel nutzen (`GoogleAuth.BuiltIn`); ein eigener Schlüssel geht vor.
 - [x] Startseite und Datenschutzseite beschreiben die Google-Nutzung.
-- [ ] Entscheidung: eigene Domain oder zuerst `ahnernoch.github.io` versuchen
+- [x] Entscheidung: zuerst `ahnernoch.github.io` versuchen (keine eigene Domain)
 - [ ] Google in 2.0 mit echtem Konto testen (anmelden, Termin anlegen/ändern/löschen, einladen) – vorher nichts einreichen
 - [ ] Testen, ob CalDAV mit `calendar.events` statt `calendar` geht (Google verlangt den kleinstmöglichen Scope und eine Begründung, warum weniger nicht reicht)
-- [ ] Search Console: Domain bestätigen
-- [ ] Eigenes Google-Cloud-Projekt nur für Tagwerk: CalDAV API an, Branding (Name, Logo, Startseite, Datenschutz, Domain), Client „Desktop-App“
+- [x] Search Console: `https://ahnernoch.github.io/` und `/tagwerk/` bestätigt (2026-12-29). Die Bestätigungsdatei liegt im Repo `ahnernoch/ahnernoch.github.io` – nicht löschen.
+- [ ] Branding prüfen lassen: erster Versuch am 2026-12-29 abgelehnt, einziger Punkt „Startseite nicht auf Sie registriert“ (Bestätigung war erst Minuten alt, Google verlangt 24 h Wartezeit).
+      Ab 2026-12-30: Google Auth Platform → Branding → Probleme aufrufen → „Ich habe die Probleme behoben“. Logo vorher überlegen (Änderungen brauchen evtl. eine neue Prüfung).
+- [x] Google-Cloud-Projekt: das vorhandene `tagwerk-kalender` („Tagwerk Kalender“) wird genutzt; Name, Startseite, Datenschutz und Domain sind eingetragen
+- [ ] Dort unter „Datenzugriff“ den Kalender-Scope eintragen (ist noch keiner angemeldet)
 - [ ] GitHub → Settings → Secrets → Actions: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; neu bauen
 - [ ] Demo-Video (YouTube, „nicht gelistet“): Anmeldung komplett auf Englisch, Zustimmungsseite mit App-Namen, Adresszeile mit Client-ID, danach jede Funktion (anzeigen, anlegen, ändern, löschen)
 - [ ] Einreichen mit Begründung (Entwurf unten), Rückfragen von Google beantworten
